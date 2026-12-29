@@ -78,6 +78,8 @@ export function linesOf(steps: TrailStep[], root: string): Line[] {
   return lines;
 }
 
+export const files = (count: number) => (count === 1 ? '1 file' : `${count} files`);
+
 /** A cost in dollars. Small ones are not shown as nothing. */
 export const dollars = (amount: number) =>
   amount > 0 && amount < 0.01 ? 'under $0.01' : `$${amount.toFixed(2)}`;

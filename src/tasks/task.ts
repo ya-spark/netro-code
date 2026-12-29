@@ -104,13 +104,11 @@ export async function check(
 export const isHarmless = (command: string) =>
   /^\s*(npm (run )?test|node( --test)?( [\w./*-]+)*)\s*$/.test(command) && !/\.\.\//.test(command);
 
-function mayDo({ action }: Ask): boolean {
-  if (action.name !== 'folders.run_command') return action.name.startsWith('folders.');
-  const { command, outside } = action.details as { command: string; outside: boolean };
-  return !outside || isHarmless(command);
-}
+const mayDo = ({ action }: Ask) =>
+  action.name === 'folders.run_command' &&
+  isHarmless((action.details as { command: string }).command);
 
-/** Says what a person would say, until the task ends or the time is over. */
+/** Says yes to what Auto mode asks and the task needs, until the task ends or the time is over. */
 async function finish(engine: Engine, jobId: Id, end: number): Promise<string | undefined> {
   const { runtime, scope } = engine;
   let problem: string | undefined;
@@ -127,6 +125,7 @@ async function finish(engine: Engine, jobId: Id, end: number): Promise<string | 
         if (event.type === 'error') problem ??= event.message;
       const status = await engine.status(jobId);
       if (status === 'waiting') {
+        if (await engine.answerAlone(jobId)) continue;
         for (const ask of await engine.waiting(jobId))
           await engine.answer(ask, mayDo(ask) ? 'allow' : 'deny');
       } else if (status === 'running' || status === 'queued') {
@@ -149,6 +148,7 @@ export async function perform(
   const from = Date.now();
   try {
     const engine = await open(place.project);
+    await engine.setMode('auto');
     let problem: string | undefined;
     let answer = '';
     let cost: number | null = null;

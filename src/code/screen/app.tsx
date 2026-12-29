@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Conversation, type Entry } from '../conversation.js';
 import type { Engine } from '../engine.js';
 import { type ModelChoice, modelName } from '../models.js';
-import { modes } from '../mode.js';
+import { type Mode, modes } from '../mode.js';
 import { messageOf } from '../problem.js';
+import type { Changed } from '../review.js';
 import { dollars, type Line, linesOf } from '../words.js';
 import { Approval, type Reply } from './approval.js';
 import { Choice, type Option } from './choice.js';
 import { type Desk, isCommand, runCommand } from './commands.js';
 import { type Draft, Input } from './input.js';
+import { Review, type Reviewed } from './review.js';
 import { SetupScreen } from './setup.js';
 
 export interface AppProps {
@@ -45,6 +47,10 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
   const [inSetup, setInSetup] = useState(needsSetup);
   const waiting = useRef(needsSetup ? first : undefined);
   const [asking, setAsking] = useState<Asking>();
+  const [reviewing, setReviewing] = useState<{
+    changed: Changed[];
+    answer(reviewed: Reviewed | undefined): void;
+  }>();
   const [instead, setInstead] = useState(false);
 
   /** What is over is written once, above the rest, and scrolls away with the terminal. */
@@ -111,6 +117,16 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
           },
         }),
       ),
+    review: (changed) =>
+      new Promise((done) =>
+        setReviewing({
+          changed,
+          answer(reviewed) {
+            setReviewing(undefined);
+            done(reviewed);
+          },
+        }),
+      ),
     open,
     refresh,
     setup: () => setInSetup(true),
@@ -119,7 +135,7 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
 
   const { now } = chat.current;
   const { state } = now;
-  const typing = !inSetup && asking === undefined && (state !== 'asking' || instead);
+  const typing = !inSetup && !reviewing && asking === undefined && (state !== 'asking' || instead);
 
   const send = (text: string) => {
     setInstead(false);
@@ -141,10 +157,10 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
     if (key.ctrl && input === 'c') return exit();
     if (key.ctrl && input === 'o') return void chat.current!.details().catch(problem);
     if (key.tab && key.shift) {
-      const next = engine.mode === 'ask' ? 'plan' : 'ask';
+      const next = nextMode[engine.mode];
       return void engine.setMode(next).then(redraw, problem);
     }
-    if (key.escape && asking === undefined && !inSetup) {
+    if (key.escape && asking === undefined && !reviewing && !inSetup) {
       if (instead) return setInstead(false);
       if (state !== 'idle') chat.current!.stop().catch(problem);
     }
@@ -177,6 +193,7 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
         {asking && (
           <Choice title={asking.title} options={asking.options} onChoose={asking.answer} />
         )}
+        {reviewing && <Review changed={reviewing.changed} onDone={reviewing.answer} />}
         {!asking && !inSetup && state === 'asking' && !instead && now.asks[0] && (
           <Approval
             key={now.asks[0].approvalId}
@@ -219,6 +236,8 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
     </>
   );
 }
+
+const nextMode: Record<Mode, Mode> = { ask: 'plan', plan: 'auto', auto: 'ask' };
 
 const signs = { doing: '…', done: '✓', failed: '✗', said: ' ' } as const;
 
