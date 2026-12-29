@@ -1,0 +1,109 @@
+{
+  "name": "netro-code",
+  "displayName": "Netro Code",
+  "description": "A coding assistant that works in your own code, and asks before it changes anything",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "netro",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ya-spark/netro-code.git"
+  },
+  "engines": {
+    "vscode": "^1.108.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Netro Code reads the files of a project and runs its commands."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "netro",
+          "title": "Netro Code",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "netro": [
+        {
+          "type": "webview",
+          "id": "netro.chat",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "netro.newChat",
+        "title": "New Chat",
+        "category": "Netro Code",
+        "icon": "$(add)"
+      },
+      {
+        "command": "netro.openChat",
+        "title": "Open an Earlier Chat",
+        "category": "Netro Code",
+        "icon": "$(history)"
+      },
+      {
+        "command": "netro.addSelection",
+        "title": "Add to Netro Code Chat"
+      },
+      {
+        "command": "netro.setup",
+        "title": "Choose an AI Model",
+        "category": "Netro Code"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "netro.newChat",
+          "when": "view == netro.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "netro.openChat",
+          "when": "view == netro.chat",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "netro.addSelection",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "netro.addSelection",
+          "when": "resourceScheme == file"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Netro Code",
+      "properties": {
+        "netro.command": {
+          "type": "string",
+          "default": "netro",
+          "scope": "machine",
+          "description": "The Netro program. Give the whole path if VS Code does not find it."
+        }
+      }
+    }
+  }
+}

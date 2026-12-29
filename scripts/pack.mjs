@@ -5,13 +5,14 @@
 // The runtime is not on npm yet, so it goes into the file. The other libraries do too, joined into
 // a few files, which makes installing and starting much faster.
 import { execFileSync } from 'node:child_process';
-import { chmod, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { grammars } from '../dist/code/definitions.js';
 import { used } from '../dist/code/plugins.js';
+import { licences } from './licences.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = resolve(process.argv[2] ?? join(root, 'build'));
@@ -72,7 +73,10 @@ try {
   for (const name of ['LICENSE', 'README.md']) await cp(join(root, name), join(place, name));
   await writeFile(
     join(place, 'LIBRARIES.txt'),
-    await licences([...Object.keys(metafile.inputs), 'node_modules/@vscode/tree-sitter-wasm/x']),
+    await licences(
+      [...Object.keys(metafile.inputs), 'node_modules/@vscode/tree-sitter-wasm/x'],
+      'Netro',
+    ),
   );
 
   const { name, version, description, license, type, engines, bin, ...own } = await json(
@@ -95,26 +99,4 @@ try {
   });
 } finally {
   await rm(place, { recursive: true, force: true, maxRetries: 10 });
-}
-
-/** The licences of the libraries say that they have to go with every copy. */
-async function licences(files) {
-  const folders = new Set();
-  for (const file of files) {
-    const parts = file.split(/[\\/]/);
-    const at = parts.lastIndexOf('node_modules');
-    if (at === -1) continue;
-    folders.add(parts.slice(0, at + (parts[at + 1].startsWith('@') ? 3 : 2)).join(sep));
-  }
-  const texts = [];
-  for (const folder of [...folders].sort()) {
-    const { name, version, license } = await json(join(root, folder, 'package.json'));
-    if (name.startsWith('@netro-')) continue;
-    const names = (await readdir(join(root, folder))).filter((one) =>
-      /^(licen[cs]e|notice|copying)/i.test(one),
-    );
-    const all = await Promise.all(names.map((one) => readFile(join(root, folder, one), 'utf8')));
-    texts.push([`${name} ${version} (${license})`, ...all.map((text) => text.trim())].join('\n\n'));
-  }
-  return `Netro has these libraries in it:\n\n${texts.join(`\n\n${'-'.repeat(80)}\n\n`)}\n`;
 }

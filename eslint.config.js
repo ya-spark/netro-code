@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist/', 'tasks/*/project/', 'tasks/*/right/'] },
+  { ignores: ['dist/', 'editors/vscode/out/', 'tasks/*/project/', 'tasks/*/right/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   { files: ['**/*.{js,mjs}'], languageOptions: { globals: globals.node } },
