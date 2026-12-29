@@ -10,7 +10,7 @@ Developers. The first version is a command line tool, so it is for people who al
 
 ## How it feels to use
 
-You open a terminal in your repo and run `netro-code`. The first time, it asks whether you trust this folder. The folder becomes a project, with its own rules, memory and chats.
+You open a terminal in your repo and run `netro code`. The first time, it asks whether you trust this folder. The folder becomes a project, with its own rules, memory and chats.
 
 You type "the date filter ignores the time zone, fix it". It searches the code, tells you what it found, and changes two files. You see each change as a diff and accept it, reject it or say what to do differently. It asks to run the tests, and you choose "always" for that command. They pass. It offers a commit on a new branch, and later a pull request.
 
