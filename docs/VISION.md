@@ -29,8 +29,8 @@ You choose how freely it works:
 - **You decide.** Pushing, opening a pull request and anything outside the project need your yes, or a rule you set, in every mode.
 - **Everything can be reviewed and undone.** Every changed file is shown, including those changed by a command.
 - **Your choice of AI.** Claude, OpenAI, Gemini, or a model on your own computer. With a local model, your code never leaves the computer.
-- **It works by itself.** You do not need Netro Assistant to use Netro Code.
-- **Better together.** With the rest of Netro, it uses the same gateway and accounts, and Netro Assistant can pass it work.
+- **It works by itself, or from somewhere else.** Use it alone in the terminal, or let the VS Code extension or NetroBot call it. None of them needs the others.
+- **Better together.** With the rest of Netro, it uses the same gateway, and Netro Assistant can pass it work.
 
 ## Where it is going
 
