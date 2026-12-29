@@ -652,6 +652,7 @@ class Session {
   }
 
   async settings() {
+    const configOptions = await this.configOptions();
     // An editor does not know the chat before it has the answer to this.
     setTimeout(() => this.offer(), 0);
     return {
@@ -661,7 +662,7 @@ class Session {
           ...{ id, name, description: about },
         })),
       },
-      configOptions: await this.configOptions(),
+      configOptions,
     };
   }
 }
