@@ -1,8 +1,8 @@
 # Queue
 
-**Not being built yet.** The [plan](docs/PLAN.md) is a draft to discuss first.
+**Not being built yet.** Building starts after `netrobot` uses the runtime from its own repo. The [plan](docs/PLAN.md) has the reasons.
 
-The work for Netro Code, in order. Take the first queued item whose needs are done. Specs are written once the [open choices](docs/PLAN.md#still-open) are settled.
+The work for Netro Code, in order. Take the first queued item whose needs are done. Each item of the first version links to its spec. Later items get one when their step is next.
 
 - **Repo** says where the code goes. Items in `netro-runtime` help Netro Assistant too, and have a number starting with R in [its queue](https://github.com/ya-spark/netro-runtime/blob/main/QUEUE.md). "Both" means `netro-code` and the repo named in the item.
 - **Numbers** start with C, so they never mix with the queue in `netro-platform`. They never change, so a new item gets the next free number.
@@ -14,17 +14,17 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C01 Project skeleton | The `netro` command with `code` as its first part, which starts the shared runtime and answers a question | netro-code | R08 | Queued |
-| C02 Coding test set | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
+| [C01 Project skeleton](docs/specs/C01-project-skeleton.md) | The `netro` command with `code` as its first part, which starts the shared runtime and answers a question | netro-code | R08 | Queued |
+| [C02 Coding test set](docs/specs/C02-coding-test-set.md) | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
 | C03 Files and commands | Tools to read, search and change files and run commands. R10, and item 022 in `netro-platform` | netro-runtime | R09 | Queued |
 | C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats. R11 | netro-runtime | R09 | Queued |
-| C05 Projects | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime` | both | C01, R14 | Queued |
-| C06 Terminal screen | Chat, live steps, approvals and stop, in the terminal | netro-code | C01 | Queued |
-| C07 Finding code | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05, R12 | Queued |
-| C08 Changes, review and undo | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Queued |
-| C09 Plan and Ask modes | Modes that the runtime enforces, with rules for each project | netro-code | C03, C05, C06, R13 | Queued |
-| C10 Branches and commits | Git status, branches and commits, only when asked | netro-code | C08, C09 | Queued |
-| C11 Install and first run | One command to install, and a short setup for an AI model | netro-code | C06 | Queued |
+| [C05 Projects](docs/specs/C05-projects.md) | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime` | both | C01, R14 | Queued |
+| [C06 Terminal screen](docs/specs/C06-terminal-screen.md) | Chat, live steps, approvals and stop, in the terminal | netro-code | C01 | Queued |
+| [C07 Finding code](docs/specs/C07-finding-code.md) | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05, R12 | Queued |
+| [C08 Changes, review and undo](docs/specs/C08-changes-review-and-undo.md) | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Queued |
+| [C09 Plan and Ask modes](docs/specs/C09-plan-and-ask-modes.md) | Modes that the runtime enforces, with rules for each project | netro-code | C03, C05, C06, R13 | Queued |
+| [C10 Branches and commits](docs/specs/C10-branches-and-commits.md) | Git status, branches and commits, only when asked | netro-code | C08, C09 | Queued |
+| [C11 Install and first run](docs/specs/C11-install-and-first-run.md) | One command to install, and a short setup for an AI model | netro-code | C06 | Queued |
 
 ## 2. Everyday use
 
