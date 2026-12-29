@@ -11,7 +11,7 @@ You need [Node.js](https://nodejs.org) 24 or newer. It is not on npm yet, so mak
 ```sh
 npm ci
 npm run package
-npm install --global build/netro-0.1.0.tgz
+npm install --global ./build/netro-0.1.0.tgz
 ```
 
 Then go to a project of yours, and start it:
@@ -26,7 +26,7 @@ It asks before it changes a file or runs a command. `/plan` makes it only read. 
 
 In a script it does one task and ends: `netro code --mode auto --json "Fix the failing test"`. `netro code --help` has the rest.
 
-On Linux and Mac, commands run in a sandbox: they change files only in the project, and reach only the places that libraries come from. On Linux this needs two programs: `sudo apt-get install bubblewrap socat`. On Windows there is no sandbox yet, and you see each command first.
+On Linux and Mac, commands run in a sandbox: they change files only in the project, and reach only the places that libraries come from. They can read your git repo but not change it, and cannot read the usual places for keys and passwords in your home folder. On a Mac nobody has tried the sandbox yet. On Linux it needs two programs: `sudo apt-get install bubblewrap socat`. On Windows there is no sandbox yet, and you see each command first.
 
 **What it keeps.** Everything is in `.netro-code` in your home folder: chats, memory, rules, copies of files from before each change, and your keys, encrypted. Nothing is written into your projects, and no usage data is collected.
 

@@ -16,7 +16,7 @@ import {
 import type { NetroRuntime } from '@netro-runtime/core';
 import type { Commits } from './commit.js';
 import { git, type GitResult } from './git.js';
-import { asFailure } from './git-tools.js';
+import { asFailure, runsWith } from './git-tools.js';
 import { Problem } from './problem.js';
 import type { Project } from './project.js';
 import { codeId } from './search.js';
@@ -116,6 +116,10 @@ export class GitHub {
     private readonly project: Project,
     private readonly options: GitHubOptions,
   ) {}
+
+  get root(): string {
+    return this.project.root;
+  }
 
   private async line(...words: string[]): Promise<string | undefined> {
     const result = await git(this.project.root, words);
@@ -240,7 +244,7 @@ export class GitHub {
       this.project.root,
       ['push', '--set-upstream', remote, `${ref}:${ref}`],
       // The checks of a project can run before it.
-      { patience: 15 * 60_000 },
+      { patience: 15 * 60_000, checks: true },
     );
     if (result.code === 0) return;
     const why = said(result);
@@ -384,6 +388,7 @@ export function withGitHub(gateways: Gateways, options: GitHubToolOptions): Gate
         ...(place.into !== place.own && { from: nameOf(place.own) }),
         ...{ branch, base, head, commits: plan.commits, left: plan.left },
         ...(number === undefined ? { title, body, draft } : { number }),
+        ...(await runsWith(hub.root, 'push')),
       };
       const summary =
         number === undefined

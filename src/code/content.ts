@@ -1,5 +1,6 @@
 import { counted, type Part } from './diff.js';
 import type { Ask } from './engine.js';
+import type { Checks } from './git.js';
 import { plain } from './words.js';
 
 /** One line of what a person is shown before they say yes. */
@@ -23,6 +24,26 @@ export const partLines = (part: Part, at: number, all: number): Shown[] => [
   },
   ...part.lines.flatMap((line) => plain(line).split('\n').map(lineOf)),
 ];
+
+/** What the project runs by itself then. The person says yes to that too. */
+function checkLines(checks: Checks | undefined, when: string): Shown[] {
+  if (!checks) return [];
+  return [
+    {
+      text: `${when}, git runs these checks of the project, outside the sandbox: ${plain(checks.names.join(', '))}.`,
+      dim: true,
+    },
+    ...(checks.changed.length > 0
+      ? [
+          {
+            text: 'They are not as in the last commit. Look at them first:',
+            color: 'red' as const,
+          },
+          ...checks.changed.map((path) => ({ text: `  ${plain(path)}` })),
+        ]
+      : []),
+  ];
+}
 
 /** All of what will happen, so that nobody allows what they did not see. */
 export function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
@@ -59,12 +80,14 @@ export function contentOf({ action, edit }: Ask): { title: string; lines: Shown[
       left = [],
       branch,
       on,
+      checks,
     } = action.details as {
       message: string;
       files?: string[];
       left?: string[];
       branch?: string;
       on?: string;
+      checks?: Checks;
     };
     return {
       title: branch
@@ -82,11 +105,12 @@ export function contentOf({ action, edit }: Ask): { title: string; lines: Shown[
               ...left.map((line) => ({ text: `  ${plain(line)}` })),
             ]
           : []),
+        ...checkLines(checks, 'With the commit'),
       ],
     };
   }
   if (action.name === 'code.open_pull_request') {
-    const { repository, from, branch, base, commits, left, title, body, draft, number } =
+    const { repository, from, branch, base, commits, left, title, body, draft, number, checks } =
       action.details as {
         repository: string;
         from?: string;
@@ -98,6 +122,7 @@ export function contentOf({ action, edit }: Ask): { title: string; lines: Shown[
         body?: string;
         draft?: boolean;
         number?: number;
+        checks?: Checks;
       };
     return {
       title:
@@ -126,6 +151,7 @@ export function contentOf({ action, edit }: Ask): { title: string; lines: Shown[
               ...left.map((path) => ({ text: `  ${plain(path)}` })),
             ]
           : []),
+        ...checkLines(checks, 'Before the push'),
       ],
     };
   }

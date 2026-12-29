@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, stat } from 'node:fs/promises';
+import { lstat, mkdir, stat } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, delimiter, isAbsolute, join, resolve } from 'node:path';
 import type { CommandSandbox } from '@netro-runtime/core';
 import { rgPath } from '@vscode/ripgrep';
+import { guarded } from './git.js';
 import { Problem } from './problem.js';
-import type { Project } from './project.js';
+import { inside, type Project } from './project.js';
+import { ripgrep } from './search.js';
 
 /** Where libraries come from. Nothing of the project can be kept there by whoever reads them. */
 export const usualSites = [
@@ -16,18 +18,79 @@ export const usualSites = [
   ...['plugins.gradle.org', 'services.gradle.org', 'api.nuget.org', 'repo.packagist.org'],
 ];
 
-/** Keys and passwords in the home folder, which no command of a project needs. */
+/** Keys, passwords and what was typed before, in the home folder. No command of a project needs it. */
 const closed = [
-  ...['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.netrc', '.git-credentials', '.pgpass'],
-  ...['.config/gcloud', '.config/gh', '.docker/config.json', '.password-store', '.mozilla'],
-  ...[
-    '.config/google-chrome',
-    '.config/chromium',
-    'Library/Keychains',
-    'Library/Application Support',
-  ],
-  ...['.netrobot', '.bash_history', '.zsh_history'],
+  // For other computers, and for signing.
+  ...['.ssh', '.gnupg', '.netrc', '_netrc', '.pgpass', '.my.cnf', '.mylogin.cnf', '.age'],
+  ...['.password-store', '.vault-token', '.config/sops', '.local/share/keyrings', '.electrum'],
+  ...['.local/share/kwalletd', '.config/solana', '.ethereum', '.bitcoin', '.putty'],
+  // Git, and where code is.
+  ...['.git-credentials', '.config/git/credentials', '.config/gh', '.config/hub'],
+  ...['.config/glab-cli', '.config/tea', '.subversion/auth'],
+  // Where libraries come from. The public ones need no password.
+  ...['.npmrc', '.config/npm', '.yarnrc', '.yarnrc.yml', '.config/pnpm', '.bunfig.toml'],
+  ...['.pypirc', '.pip', '.config/pip', '.config/pypoetry', '.local/share/uv/credentials'],
+  ...['.config/uv', '.condarc', '.cargo/credentials', '.cargo/credentials.toml'],
+  ...['.gem/credentials', '.local/share/gem/credentials', '.bundle/config'],
+  ...['.m2/settings.xml', '.m2/settings-security.xml', '.gradle/gradle.properties'],
+  ...['.nuget/NuGet', '.config/NuGet', '.composer/auth.json', '.config/composer/auth.json'],
+  // Clouds and containers.
+  ...['.aws', '.azure', '.kube', '.oci', '.aliyun', '.bluemix', '.config/gcloud', '.boto'],
+  ...['.docker/config.json', '.config/containers', '.config/helm', '.config/doctl', '.fly'],
+  ...['.terraform.d', '.terraformrc', '.pulumi/credentials.json', '.s3cfg', '.config/rclone'],
+  ...['.vercel', '.local/share/com.vercel.cli', '.config/netlify', '.config/configstore'],
+  ...['.config/stripe', '.config/.wrangler', '.wrangler', '.databrickscfg', '.snowsql'],
+  ...['.config/heroku', '.config/op', '.config/firebase', '.sentryclirc'],
+  // AI.
+  ...['.claude/.credentials.json', '.claude.json', '.codex/auth.json', '.gemini', '.kaggle'],
+  ...['.config/github-copilot', '.huggingface', '.cache/huggingface/token', '.netrobot'],
+  ...['.local/share/opencode/auth.json'],
+  // Browsers, mail and password managers.
+  ...['.mozilla', '.config/mozilla', '.config/google-chrome', '.config/chromium'],
+  ...['.config/BraveSoftware', '.config/microsoft-edge', '.thunderbird', '.var/app', 'snap'],
+  ...['.config/1Password', '.config/Bitwarden', '.config/Bitwarden CLI', '.config/Slack'],
+  ...['Library/Keychains', 'Library/Application Support', 'Library/Cookies', 'Library/Mail'],
+  ...['Library/Preferences/pnpm', 'Library/Preferences/netlify', 'Library/Containers'],
+  ...['Library/Safari', 'Library/Messages', 'Library/Group Containers'],
+  // Passwords are often typed into a command.
+  ...['.bash_history', '.zsh_history', '.zsh_sessions', '.local/share/fish/fish_history'],
+  ...['.python_history', '.node_repl_history', '.psql_history', '.mysql_history'],
+  ...['.sqlite_history', '.rediscli_history', '.lesshst', '.viminfo'],
 ];
+
+/** Where the person can have put these instead. */
+const moved = [
+  ...['NPM_CONFIG_USERCONFIG', 'npm_config_userconfig', 'PIP_CONFIG_FILE', 'GH_CONFIG_DIR'],
+  ...['DOCKER_CONFIG', 'KUBECONFIG', 'GNUPGHOME', 'CLOUDSDK_CONFIG', 'AZURE_CONFIG_DIR', 'NETRC'],
+  ...['AWS_SHARED_CREDENTIALS_FILE', 'AWS_CONFIG_FILE', 'GOOGLE_APPLICATION_CREDENTIALS'],
+  ...['PGPASSFILE', 'VAULT_TOKEN_PATH', 'HISTFILE', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME'],
+];
+
+/** Every place with keys that a command may not read. */
+export function keyPlaces(env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
+  const base = (name: string, usual: string) => {
+    const given = env[name];
+    return given && isAbsolute(given) && given !== join(home, usual) ? given : undefined;
+  };
+  const bases = {
+    '.config/': base('XDG_CONFIG_HOME', '.config'),
+    '.local/share/': base('XDG_DATA_HOME', '.local/share'),
+    '.cache/': base('XDG_CACHE_HOME', '.cache'),
+  };
+  const places = closed.map((path) => join(home, path));
+  for (const [start, folder] of Object.entries(bases)) {
+    if (folder === undefined) continue;
+    for (const path of closed)
+      if (path.startsWith(start)) places.push(join(folder, path.slice(start.length)));
+  }
+  // One can name more than one file.
+  for (const name of moved) {
+    const given = (env[name] ?? '').split(delimiter);
+    // Never all of the home folder or of the computer.
+    places.push(...given.filter((path) => isAbsolute(path) && !inside(resolve(path), home)));
+  }
+  return places;
+}
 
 type Manager = (typeof import('@anthropic-ai/sandbox-runtime'))['SandboxManager'];
 
@@ -128,7 +191,7 @@ export class Sandbox implements CommandSandbox {
   async about(): Promise<string | undefined> {
     if ((await this.problem()) !== undefined) return undefined;
     const sites = await this.sites();
-    return `There a command can change files only in the project and in $TMPDIR, cannot reach servers that run outside of it, and gets to only the usual places for libraries${sites.length > 0 ? ` and ${sites.join(', ')}` : ''}.`;
+    return `There a command can change files only in the project and in $TMPDIR, can read the git repo but not change it, such as with "git add", cannot reach servers that run outside of it, and gets to only the usual places for libraries${sites.length > 0 ? ` and ${sites.join(', ')}` : ''}.`;
   }
 
   /** For what programs keep between commands, such as libraries they downloaded. */
@@ -138,6 +201,18 @@ export class Sandbox implements CommandSandbox {
     return place;
   }
 
+  /** Git and editors run what is in there later, outside of the sandbox. */
+  private async closedToWrites(): Promise<string[]> {
+    const { root } = this.project;
+    const editors: string[] = [];
+    for (const name of ['.vscode', '.idea']) {
+      if (await lstat(join(root, name)).catch(() => undefined)) editors.push(join(root, name));
+    }
+    this.repos ??= reposIn(root);
+    return [...(await guarded(root)), ...(await this.repos), ...editors];
+  }
+  private repos: Promise<string[]> | undefined;
+
   async wrap({ command }: { command: string }) {
     const manager = await this.manager();
     if (typeof manager === 'string') throw new Problem(manager);
@@ -145,7 +220,6 @@ export class Sandbox implements CommandSandbox {
     const { root, data } = this.project;
     // Nobody may guess it, as it decides which sites the command gets to.
     const commandId = randomBytes(24).toString('base64url');
-    const home = homedir();
     const env: Record<string, string> = {
       TMPDIR: place,
       XDG_CACHE_HOME: join(place, 'cache'),
@@ -161,10 +235,9 @@ export class Sandbox implements CommandSandbox {
       {
         filesystem: {
           allowWrite: [root, place],
-          // Git runs what is in there later, outside of the sandbox.
-          denyWrite: await gitPrograms(root),
+          denyWrite: await this.closedToWrites(),
           // The keys and chats of Netro Code itself are not for a command either.
-          denyRead: [...closed.map((path) => join(home, path)), join(data, '..', '..')],
+          denyRead: [...keyPlaces(), join(data, '..', '..')],
           // Such as a project in one of those folders.
           allowRead: [root],
         },
@@ -186,13 +259,20 @@ export class Sandbox implements CommandSandbox {
   }
 }
 
-/** In a worktree or a submodule, ".git" is a file that says where the rest is. */
-async function gitPrograms(root: string): Promise<string[]> {
-  const place = join(root, '.git');
-  const found = await stat(place).catch(() => undefined);
-  if (!found) return [];
-  if (!found.isDirectory()) return [place];
-  return ['hooks', 'config', 'config.worktree'].map((name) => join(place, name));
+/**
+ * The git folders of the submodules and other repos in a project, as they are at the start. Those
+ * that a command makes later are left to it.
+ */
+async function reposIn(root: string): Promise<string[]> {
+  const found = new Set<string>();
+  // In a submodule, ".git" is a file that says where the rest is.
+  const only = ['--no-ignore', '--glob', '**/.git', '--glob', '**/.git/HEAD'];
+  await ripgrep(root, ['--files', ...only, '--glob', '!**/node_modules/**'], (line) => {
+    const path = line.replace(/\r$/, '').replace(/([\\/]\.git)[\\/]HEAD$/, '$1');
+    const full = resolve(root, path);
+    if (full !== join(root, '.git')) found.add(full);
+  });
+  return [...found];
 }
 
 const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
@@ -214,7 +294,9 @@ export function keptFrom(marked: string, output: string): string | undefined {
   }
   const files = lines.filter((line) => line.includes('file-'));
   if (files.length > 0 || /Read-only file system|Operation not permitted/i.test(output)) {
-    parts.push('The sandbox lets it change files only in the project and in $TMPDIR.');
+    parts.push(
+      'The sandbox lets it change files only in the project and in $TMPDIR, and there not the folder ".git" or the checks that git runs.',
+    );
   }
   if (parts.length === 0) return undefined;
   return `${parts.join(' ')} If it cannot work inside, say why, and run it with "outside".`;

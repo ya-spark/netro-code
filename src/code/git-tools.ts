@@ -11,7 +11,7 @@ import { isSecret, type NetroRuntime } from '@netro-runtime/core';
 import type { Commits } from './commit.js';
 import { patch, textOf } from './diff.js';
 import { pathIn } from './edits.js';
-import { git } from './git.js';
+import { type Checks, checksOf, git } from './git.js';
 import { Problem } from './problem.js';
 import type { Project } from './project.js';
 import { codeId, fromRoot } from './search.js';
@@ -146,6 +146,7 @@ export function withGit(gateways: Gateways, options: GitOptions): Gateways {
         // The yes is for exactly these changes.
         tree: plan.tree,
         ...(branch !== undefined && { branch }),
+        ...(await runsWith(project.root, 'commit')),
       };
       const title = message.split('\n')[0]!.slice(0, 100);
       const summary = `Commit "${title}"`;
@@ -171,6 +172,15 @@ export function withGit(gateways: Gateways, options: GitOptions): Gateways {
       );
     },
   };
+}
+
+/** For the person, who says yes to these too. */
+export async function runsWith(
+  root: string,
+  what: 'commit' | 'push',
+): Promise<{ checks?: Checks }> {
+  const checks = await checksOf(root, what);
+  return checks.names.length > 0 ? { checks } : {};
 }
 
 const leftLine = ({ path, why }: { path: string; why: string }) => `${path}: ${why}`;

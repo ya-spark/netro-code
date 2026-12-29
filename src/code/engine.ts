@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import type {
   Agent,
   Chat,
@@ -21,15 +22,16 @@ import {
 } from '@netro-runtime/core';
 import { around } from './around.js';
 import { Commits } from './commit.js';
-import { chosenParts, type Edit, editOf } from './edits.js';
+import { changing, chosenParts, type Edit, editOf, realPlace } from './edits.js';
 import { GitHub, githubWords, withGitHub } from './github.js';
+import { guarded } from './git.js';
 import { gitWords, withGit } from './git-tools.js';
 import { lock } from './lock.js';
 import { aboutMode, asksEachTime, forbidden, goesAlone, type Mode } from './mode.js';
 import type { ModelChoice } from './models.js';
 import { plugins } from './plugins.js';
 import { Problem } from './problem.js';
-import type { Project } from './project.js';
+import { inside, type Project } from './project.js';
 import { aboutReviewed, type Changed, changesOf, type Kept, putBack } from './review.js';
 import { aboutProject, FolderRules } from './rules.js';
 import { codeId, searchWords, withSearch } from './search.js';
@@ -346,10 +348,26 @@ export class Engine {
     for (const ask of asks) {
       // Looked at each time, because the person may change it at any moment.
       if (this.modeOf(chatId) !== 'auto' || !goesAlone(ask.action)) continue;
+      if (await this.isGuarded(ask.action)) continue;
       await this.answer(ask, 'allow');
       left--;
     }
     return left === 0;
+  }
+
+  /** Whether it changes a file that decides what git runs by itself, outside of the sandbox. */
+  private async isGuarded({ name, details }: Ask['action']): Promise<boolean> {
+    const { root, git } = this.project;
+    const names = changing[name.replace(/^folders\./, '')];
+    if (!git || !names) return false;
+    const guards = await guarded(root);
+    const given = details as Record<string, unknown>;
+    for (const one of names) {
+      const path = await realPlace(resolve(root, String(given[one])));
+      // A folder that has one in it counts too.
+      if (guards.some((guard) => inside(guard, path) || inside(path, guard))) return true;
+    }
+    return false;
   }
 
   /** What a task may use before it stops to ask. No cost is no limit. */
