@@ -1,0 +1,146 @@
+import type { ModelInfo } from '@netro-runtime/contracts';
+import { Box, Text, useInput } from 'ink';
+import { useEffect, useRef, useState } from 'react';
+import type { Engine } from '../engine.js';
+import { modelName, type ModelChoice, type Provider, providers } from '../models.js';
+import { copyFromNetroBot, keysInNetroBot } from '../netrobot.js';
+import { messageOf } from '../problem.js';
+import { localModels, useKeys, useLocal } from '../setup.js';
+import { plain } from '../words.js';
+import { Choice, type Option } from './choice.js';
+import { type Draft, Input } from './input.js';
+
+type Step =
+  | { type: 'start' }
+  | { type: 'key'; provider: Provider }
+  | { type: 'wait'; text: string }
+  | { type: 'local'; models: ModelInfo[] }
+  | { type: 'no local' };
+
+export interface SetupScreenProps {
+  engine: Engine;
+  /** Nothing if the person left it. */
+  onDone(model: ModelChoice | undefined): void;
+}
+
+const nameOf = (id: string) => providers.find((provider) => provider.id === id)!.name;
+
+/** Asks for the one thing that is needed: an AI key, or a model on this computer. */
+export function SetupScreen({ engine, onDone }: SetupScreenProps) {
+  const [step, setStep] = useState<Step>({ type: 'start' });
+  const [problem, setProblem] = useState<string>();
+  const [others, setOthers] = useState<string[]>([]);
+  const draft = useRef<Draft>({ text: '', at: 0, keyAt: 0 });
+  useEffect(() => void keysInNetroBot().then(setOthers), []);
+
+  const go = (next: Step, wrong?: string) => {
+    setProblem(wrong);
+    setStep(next);
+  };
+  /** Does something that takes a moment. What goes wrong is said, and can be tried again. */
+  const work = (text: string, back: Step, doIt: () => Promise<ModelChoice | undefined>) => {
+    go({ type: 'wait', text });
+    doIt().then(
+      (model) => model && onDone(model),
+      (error: unknown) => go(back, plain(messageOf(error))),
+    );
+  };
+  const findLocal = () =>
+    work('Asking Ollama for its models', { type: 'no local' }, async () => {
+      const models = await localModels(engine);
+      if (models.length > 0) go({ type: 'local', models });
+      else go({ type: 'no local' }, 'Ollama has no model yet that can use tools.');
+      return undefined;
+    });
+
+  useInput((_, key) => {
+    if (key.escape && step.type === 'key') go({ type: 'start' });
+  });
+
+  return (
+    <Box flexDirection="column" marginBottom={1}>
+      {problem !== undefined && <Text color="red">Problem: {problem}</Text>}
+      {step.type === 'start' && (
+        <Choice
+          title="Which AI should Netro Code use? You can change this later with /setup."
+          options={[
+            ...(others.length > 0
+              ? [
+                  {
+                    label: `Copy the keys from NetroBot (${others.map(nameOf).join(', ')})`,
+                    value: 'netrobot',
+                  },
+                ]
+              : []),
+            ...providers.map(({ id, name, variable }) => ({
+              label: variable
+                ? `${name}, with your own key`
+                : `A model on this computer, with ${name}. Free, and your code stays here`,
+              value: id,
+            })),
+          ]}
+          onChoose={(id) => {
+            if (id === undefined) return onDone(undefined);
+            if (id === 'netrobot') {
+              return work('Trying the keys', { type: 'start' }, async () =>
+                useKeys(engine, await copyFromNetroBot()),
+              );
+            }
+            if (id === 'ollama') return findLocal();
+            draft.current = { text: '', at: 0, keyAt: 0 };
+            go({ type: 'key', provider: providers.find((provider) => provider.id === id)! });
+          }}
+        />
+      )}
+      {step.type === 'key' && (
+        <>
+          <Text>
+            Paste your key for {step.provider.name}, and press Enter. You make one at{' '}
+            {step.provider.page}. Esc goes back.
+          </Text>
+          <Text dimColor>
+            It is kept encrypted on this computer, and no AI model gets to see it.
+          </Text>
+          <Input
+            draft={draft}
+            isActive
+            isSecret
+            hint="Your key"
+            onSend={(key) => {
+              const { id } = step.provider;
+              work('Trying the key', step, () => useKeys(engine, { [id]: key }));
+            }}
+          />
+        </>
+      )}
+      {step.type === 'wait' && <Text dimColor>{step.text}</Text>}
+      {step.type === 'local' && (
+        <Choice
+          title="Which model?"
+          options={step.models.map(({ id, suggested }): Option<string> => ({
+            label: `${plain(id)}${suggested ? '  (suggested)' : ''}`,
+            value: id,
+          }))}
+          onChoose={(model) => {
+            if (model === undefined) return go({ type: 'start' });
+            work(`Setting ${modelName({ pluginId: 'ollama', model })}`, step, () =>
+              useLocal(engine, model),
+            );
+          }}
+        />
+      )}
+      {step.type === 'no local' && (
+        <Choice
+          title={
+            'Install Ollama from ollama.com and start it. Then run this in another terminal:\n  ollama pull qwen3.5:4b\nIt is a download of 4 GB, and needs about 8 GB of memory.'
+          }
+          options={[
+            { label: 'Try again', value: true },
+            { label: 'Go back', value: false },
+          ]}
+          onChoose={(again) => (again ? findLocal() : go({ type: 'start' }))}
+        />
+      )}
+    </Box>
+  );
+}

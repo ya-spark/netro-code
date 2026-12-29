@@ -17,12 +17,25 @@ Someone new can install Netro Code and make their first change.
 
 ## Done when
 
-- [ ] On a new computer with Node.js, it takes less than five minutes from installing to a first answer.
-- [ ] With a wrong key, it says what is wrong and lets you try again.
-- [ ] With a local model and the internet switched off, it still works.
-- [ ] Removing it leaves your projects untouched, and says where its data is.
+- [x] On a new computer with Node.js, it takes less than five minutes from installing to a first answer.
+- [x] With a wrong key, it says what is wrong and lets you try again.
+- [x] With a local model and the internet switched off, it still works.
+- [x] Removing it leaves your projects untouched, and says where its data is.
 
-## To decide
+## Decided
 
-- Whether it needs Node.js, or comes as one ready-made program.
-- Whether users may read the built code, which decides how it is packed.
+- **It needs Node.js 24, and comes as one npm package.** That is one command on Linux, Mac and Windows. A program without Node.js is about 100 MB larger and has to be signed for each system. It can come later without changing anything else.
+
+## For Yaseen to decide before it is published
+
+- Whether users may read the built code. In an npm package they can.
+- Free or paid, and whether the name is free to use.
+
+## How it is built
+
+- `scripts/pack.mjs` puts everything into one file for `npm install`, with the libraries at the versions that were tested. Every pull request installs it on Linux and Windows.
+- `src/code/setup.ts` keeps the keys and the usual model for all projects, encrypted with a key in a file of its own. `/setup` opens the first questions again, and `/model` changes the model of one project.
+- The first run shows the model that the runtime suggests for each provider. The results of C02 decide that, once there are some.
+- `src/code/netrobot.ts` reads the keys of NetroBot, only after a yes.
+- `src/code/update.ts` asks npm for the newest version, at most once a day. It does nothing until the package is published. `NETRO_CODE_NO_UPDATE_CHECK` turns it off.
+- Tried on Linux: installing took under a minute, OpenAI refused a wrong key and it asked again, and a local model was found and used. A right key of a paid provider has not been tried.

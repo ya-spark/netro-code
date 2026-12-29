@@ -4,20 +4,29 @@ A coding assistant that works in your own code, from the terminal or inside VS C
 
 **The first version is being built.** The [queue](QUEUE.md) says what is there so far.
 
-## Try it
+## Install
 
-You need Node.js 24 or newer.
+You need [Node.js](https://nodejs.org) 24 or newer. It is not on npm yet, so make the file that npm installs first:
 
 ```sh
 npm ci
-npm run build
-cd <a project of yours>
-node <folder of netro-code>/bin/netro.js code --model ollama/qwen3.5:4b
+npm run package
+npm install --global build/netro-0.1.0.tgz
 ```
 
-This opens a chat in the terminal. It asks before it changes a file or runs a command, `/plan` makes it only read, and `/undo` goes back. `/help` shows the rest.
+Then go to a project of yours, and start it:
 
-The key of another AI model comes from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. Netro Code keeps its data in `.netro-code` in your home folder.
+```sh
+netro code
+```
+
+The first time, it asks for one thing: a key for Claude, OpenAI or Gemini, or a model on your own computer with [Ollama](https://ollama.com), which is free and works without the internet. It also finds a key in `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. If NetroBot is on the same computer, it offers to copy its keys.
+
+It asks before it changes a file or runs a command. `/plan` makes it only read, and `/undo` goes back. `/help` shows the rest.
+
+**What it keeps.** Everything is in `.netro-code` in your home folder: chats, memory, rules, copies of files from before each change, and your keys, encrypted. Nothing is written into your projects, and no usage data is collected.
+
+**Remove it.** `npm uninstall --global netro`, and delete `.netro-code` in your home folder. Your projects stay as they are.
 
 ## Work on it
 

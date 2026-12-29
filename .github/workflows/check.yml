@@ -27,6 +27,13 @@ jobs:
       - run: npm run check
         # Shorter than the job's limit, so that the log of a check that hangs is kept.
         timeout-minutes: 10
+      # As a person gets it: one file, installed with npm.
+      - run: |
+          node scripts/pack.mjs packed
+          npm install --global ./packed/netro-0.1.0.tgz
+          netro code --help
+        shell: bash
+        timeout-minutes: 5
 
   libraries:
     if: github.event_name == 'pull_request'
