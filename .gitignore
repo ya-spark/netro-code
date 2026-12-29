@@ -4,3 +4,5 @@ dist/
 coverage/
 .env
 build/
+editors/vscode/out/
+editors/vscode/LICENSE

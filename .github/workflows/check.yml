@@ -41,7 +41,8 @@ jobs:
           npm install --global ./packed/netro-0.1.0.tgz
           netro code --help
           export NETRO_PROGRAM="$(npm root --global)/netro/bin/netro.js"
-          npx vitest run src/netro.test.ts
+          npx vitest run src/netro.test.ts editors/vscode
+          node scripts/vscode.mjs packed
         shell: bash
         timeout-minutes: 5
 

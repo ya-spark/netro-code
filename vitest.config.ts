@@ -13,6 +13,6 @@ export default defineConfig({
       GIT_CONFIG_NOSYSTEM: '1',
       GIT_CONFIG_COUNT: '0',
     },
-    include: ['{src,scripts}/**/*.test.{js,ts,tsx}'],
+    include: ['{src,scripts,editors/vscode/src}/**/*.test.{js,ts,tsx}'],
   },
 });

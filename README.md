@@ -34,7 +34,9 @@ On Linux and Mac, commands run in a sandbox: they change files only in the proje
 
 ## In an editor
 
-Editors that speak the [Agent Client Protocol](https://agentclientprotocol.com) can use it, such as Zed and the JetBrains editors. Set it up once with `netro code` in a terminal, and then add it. In Zed, that is in `settings.json`:
+For VS Code there is an extension. `npm run vscode` puts it into `build/netro-code.vsix`, and this installs it: `code --install-extension build/netro-code.vsix`. Then open Netro Code in the bar at the side.
+
+Other editors that speak the [Agent Client Protocol](https://agentclientprotocol.com) can use it, such as Zed and the JetBrains editors. Set it up once with `netro code` in a terminal, and then add it. In Zed, that is in `settings.json`:
 
 ```json
 {

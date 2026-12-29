@@ -6,3 +6,4 @@ QUEUE.md
 tasks/*/project
 tasks/*/right
 results
+editors/vscode/out
