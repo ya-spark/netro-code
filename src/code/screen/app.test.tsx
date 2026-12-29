@@ -328,6 +328,27 @@ test('Auto mode works alone, lists what changed, and one part is put back', asyn
   await sees(screen, 'Problem: Write such as /limits steps 100');
 });
 
+test('a server is added with its key, and removed', async () => {
+  const hub = await fakeGitHub(() => 'x');
+  try {
+    const { url } = hub.service.server as { url: string };
+    const screen = show(await shop.start(await shop.project('app')));
+    await sees(screen, 'Ask mode');
+    await type(screen, `/servers add docs ${url}`);
+    await sees(screen, 'If it needs a key, paste it');
+    await screen.press('good', keys.enter);
+    await sees(screen, 'docs is added, for all of your projects.');
+    await type(screen, '/servers');
+    await sees(screen, '1. docs');
+    await screen.press('1');
+    await sees(screen, 'docs is removed.');
+    await type(screen, '/servers');
+    await sees(screen, 'There are no servers.');
+  } finally {
+    await hub.close();
+  }
+});
+
 test('a token for GitHub is tried, kept for all projects, never shown, and forgotten', async () => {
   const hub = await fakeGitHub(() => ({ login: 'octo' }));
   try {

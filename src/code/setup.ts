@@ -14,12 +14,18 @@ import {
 import { Problem } from './problem.js';
 import type { Project } from './project.js';
 
+/** An MCP server that the person added, with the tools it had then. */
+export type Server = { name: string; tools: string[] } & (
+  { url: string } | { command: string; args: string[] }
+);
+
 /** What the person chose once, for all of their projects. Keys are encrypted. */
 interface Saved {
   model?: string;
   /** Where Ollama is, if not in the usual place. */
   ollama?: string;
   keys: Record<string, string>;
+  servers?: Server[];
 }
 
 /** The folder that all projects are in, with what is for all of them. */
@@ -61,6 +67,10 @@ export class Setup {
     return this.saved.ollama;
   }
 
+  get servers(): Server[] {
+    return this.saved.servers ?? [];
+  }
+
   /** Nothing if there is none, or it cannot be opened any more. */
   keyOf(id: string): string | undefined {
     const value = this.saved.keys[id];
@@ -86,6 +96,7 @@ export class Setup {
     keys?: Record<string, string>;
     /** Keys to forget. */
     forget?: string[];
+    servers?: Server[];
   }): Promise<Setup> {
     await mkdir(this.home, { recursive: true, mode: 0o700 });
     let { key } = this;
@@ -105,6 +116,7 @@ export class Setup {
       ...this.saved,
       ...(change.model && { model: modelName(change.model) }),
       ...(change.ollama !== undefined && { ollama: change.ollama }),
+      ...(change.servers && { servers: change.servers }),
       keys,
     };
     await write(join(this.home, 'setup.json'), `${JSON.stringify(saved, null, 2)}\n`);
