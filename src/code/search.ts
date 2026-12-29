@@ -57,6 +57,20 @@ export const searchTools: ToolInfo[] = [
     },
     effect: 'read',
   },
+  {
+    name: 'find_definitions',
+    description:
+      'Finds where a function, class, method or type is defined, with its lines. With "path" and no "name", it gives the outline of a file or folder, which is much shorter than reading it. For TypeScript, JavaScript, Python, Go, Java, C#, C, C++, Rust, Ruby and PHP.',
+    input: {
+      type: 'object',
+      properties: {
+        name: text('All or a part of its name, such as "formatDate" or "Store.get".'),
+        path: where,
+      },
+      required: [],
+    },
+    effect: 'read',
+  },
 ];
 
 const names = searchTools.map(({ name }) => name);
@@ -64,6 +78,7 @@ const names = searchTools.map(({ name }) => name);
 export const searchWords: Record<string, string> = {
   search_code: 'search the code',
   find_files: 'find files',
+  find_definitions: 'find definitions',
 };
 
 const invalid = (message: string) => new PluginFailure('invalid', message);
@@ -92,12 +107,23 @@ export function withSearch(
       const action: Action = {
         name: `${codeId}.${call.tool}`,
         effect: 'read',
-        summary: wanted === '' ? 'List the files' : `Look for "${wanted.slice(0, 100)}"`,
+        summary:
+          wanted === ''
+            ? call.tool === 'find_definitions'
+              ? 'Look at the outline'
+              : 'List the files'
+            : `Look for "${wanted.slice(0, 100)}"`,
         details,
         targets: { folder: [project.root] },
       };
       return gate().act(codeId, scope, call.id, action, async (): Promise<Json> => {
         const path = await placeIn(project, details.path);
+        if (call.tool === 'find_definitions') {
+          const { named, outline } = await import('./definitions.js');
+          return wanted === ''
+            ? outline(project, { path })
+            : named(project, { name: wanted, path });
+        }
         return call.tool === 'search_code'
           ? search(project, {
               text: wanted,
@@ -123,7 +149,7 @@ async function placeIn({ root }: Project, given: string): Promise<string> {
 }
 
 /** Always with "/", as models write it. */
-const shown = (path: string) =>
+export const shown = (path: string) =>
   path
     .replace(/^\.[\\/]/, '')
     .split(sep)

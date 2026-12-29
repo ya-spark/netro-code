@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,4 +96,19 @@ test('a command runs, in the sandbox or without it', async () => {
   });
   expect(error).toContain('It wanted to change something or run a command');
   expect(exit).toBe(1);
+});
+
+test('it knows what is defined in the code', async () => {
+  await ai.close();
+  let asked = '';
+  ai = await fakeOllama(({ messages }) => {
+    asked = messages.at(-1)!.content;
+    return messages.at(-1)!.role === 'tool'
+      ? { text: 'There.' }
+      : { use: [{ name: 'find_definitions', input: { name: 'tellTime' } }] };
+  });
+  await writeFile(join(work, 'a.ts'), '\nexport function tellTime() {}\n');
+  const more = { NETRO_CODE_MODEL: 'ollama/fake', OLLAMA_HOST: ai.address };
+  expect(await netro(['code', '--trust', 'Where?'], more)).toMatchObject({ out: 'There.\n' });
+  expect(asked).toContain('2-2: export function tellTime');
 });

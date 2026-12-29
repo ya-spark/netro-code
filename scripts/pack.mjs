@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { grammars } from '../dist/code/definitions.js';
 import { used } from '../dist/code/plugins.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -53,6 +54,7 @@ try {
     const file = 'netro.plugin.json';
     await cp(join(plugin(name), file), join(place, 'plugins', name, file));
   }
+  for (const { name, file } of grammars()) await cp(file, join(place, 'grammars', `${name}.wasm`));
   // The part of the sandbox that is not JavaScript, for Linux.
   const seccomp = join(modules, '@anthropic-ai/sandbox-runtime/vendor/seccomp');
   await cp(seccomp, join(place, 'vendor', 'seccomp'), {
@@ -68,7 +70,10 @@ try {
   );
   await chmod(join(place, 'bin/netro.js'), 0o755);
   for (const name of ['LICENSE', 'README.md']) await cp(join(root, name), join(place, name));
-  await writeFile(join(place, 'LIBRARIES.txt'), await licences(Object.keys(metafile.inputs)));
+  await writeFile(
+    join(place, 'LIBRARIES.txt'),
+    await licences([...Object.keys(metafile.inputs), 'node_modules/@vscode/tree-sitter-wasm/x']),
+  );
 
   const { name, version, description, license, type, engines, bin, ...own } = await json(
     join(root, 'package.json'),
