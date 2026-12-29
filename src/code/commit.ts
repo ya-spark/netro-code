@@ -332,7 +332,7 @@ export class Commits {
     const done = (await this.steps.all()).filter(
       (step) =>
         step.chatId === chatId &&
-        step.kind === 'step' &&
+        step.kind !== 'undo' &&
         !Object.keys(step.changes).some((path) => out.has(path)),
     );
     const ids = (steps: Step[]) => steps.map(({ id }) => id);
@@ -346,7 +346,7 @@ function changesOf(all: Step[], chatId: Id): Map<string, Change[]> {
   const found = new Map<string, Change[]>();
   const add = (path: string, change: Change) =>
     found.set(path, [...(found.get(path) ?? []), change]);
-  const own = all.filter((step) => step.kind === 'step' && step.chatId === chatId);
+  const own = all.filter((step) => step.kind !== 'undo' && step.chatId === chatId);
   // One that was committed and then undone has to come out again, the last one first.
   for (const step of own.filter(({ undone, committed }) => undone && committed).reverse()) {
     const since = all.slice(all.indexOf(step));

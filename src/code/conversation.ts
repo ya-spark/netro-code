@@ -1,7 +1,8 @@
 import type { Id, JobStatus, Json, TrailStep } from '@netro-runtime/contracts';
 import type { Ask, Engine } from './engine.js';
 import { messageOf } from './problem.js';
-import { type Line, linesOf, plain } from './words.js';
+import { changesOf, listOf } from './review.js';
+import { files, type Line, linesOf, plain } from './words.js';
 
 /** Something that is over, and does not change any more. */
 export type Entry =
@@ -149,6 +150,7 @@ export class Conversation {
         else if (event.type === 'error') this.set({ why: event.message });
       }
       status = await this.engine.status(jobId);
+      if (status === 'waiting' && (await this.engine.answerAlone(jobId))) status = 'running';
       if (status === 'running' || status === 'queued') {
         await new Promise((done) => setTimeout(done, 30));
       }
@@ -172,14 +174,29 @@ export class Conversation {
       const text = status === 'done' ? await this.answerOf(jobId) : '';
       if (text !== '') this.entries.push({ type: 'answer', text });
       if (status === 'stopped') this.entries.push({ type: 'note', text: 'Stopped.' });
+      if (this.engine.mode === 'auto') await this.addChanges(jobId);
       this.set({ state: 'idle', steps: [], text: '', asks: [], cost, since: 0 });
       return;
     }
     const why = {
-      failed: this.now.why ?? 'Something went wrong.',
+      // The runtime knows nothing about the screen.
+      failed: (this.now.why ?? 'Something went wrong.').replace(
+        / Press Try again.*in Settings\.$/,
+        ' /limits changes how much a task may use.',
+      ),
       paused: (await this.answerOf(jobId)) || 'This was not finished.',
     }[status as 'failed' | 'paused'];
     this.set({ state: 'held', why: plain(why), text: '', asks: [], cost });
+  }
+
+  /** In Auto mode nobody saw the changes before they were made. */
+  private async addChanges(jobId: Id): Promise<void> {
+    const { steps } = this.engine;
+    const own = (await steps.list(this.chatId)).filter((step) => step.jobId === jobId);
+    const changed = await changesOf(steps, own.reverse());
+    if (changed.length === 0) return;
+    const text = `It changed ${files(changed.length)}. /review goes through what to keep, and /undo goes back.\n${listOf(changed)}`;
+    this.entries.push({ type: 'note', text });
   }
 
   private async answerOf(jobId: Id): Promise<string> {

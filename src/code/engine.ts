@@ -23,11 +23,12 @@ import { Commits } from './commit.js';
 import { chosenParts, type Edit, editOf } from './edits.js';
 import { gitWords, withGit } from './git-tools.js';
 import { lock } from './lock.js';
-import { aboutMode, asksEachTime, forbidden, type Mode } from './mode.js';
+import { aboutMode, asksEachTime, forbidden, goesAlone, type Mode } from './mode.js';
 import type { ModelChoice } from './models.js';
 import { plugins } from './plugins.js';
 import { Problem } from './problem.js';
 import type { Project } from './project.js';
+import { aboutReviewed, type Changed, changesOf, type Kept, putBack } from './review.js';
 import { aboutProject, FolderRules } from './rules.js';
 import { codeId, searchWords, withSearch } from './search.js';
 import { Sandbox, siteOf } from './sandbox.js';
@@ -45,6 +46,15 @@ const instructions = [
   '- Answer in plain, short language. Name the files, with the line where it helps, such as src/date.ts:12.',
 ].join('\n');
 
+/** What a task may use before it stops to ask. */
+export interface Limits {
+  steps: number;
+  /** In dollars, or null for no limit. */
+  cost: number | null;
+}
+const usualLimits: Limits = { steps: 50, cost: 2 };
+const framework = 'langgraph';
+
 const modeOption = 'code.mode';
 const sitesOption = 'code.sites';
 
@@ -56,7 +66,9 @@ export interface Ask extends Waiting {
 
 /** So that the agent does not go on as if its work was still there. */
 function aboutUndone(all: Step[], chatId?: Id): string {
-  const undone = all.filter((step) => step.undone && step.chatId === chatId).slice(-10);
+  const undone = all
+    .filter((step) => step.undone && step.kind === 'step' && step.chatId === chatId)
+    .slice(-10);
   if (undone.length === 0) return '';
   const list = undone.map(({ title }) => `- ${title}`).join('\n');
   return `The user undid these steps of yours, so the files are as they were before them. Do not do them again unless the user asks:\n${list}`;
@@ -101,10 +113,12 @@ export class Engine {
         forbid: async ({ action }) => forbidden(state.mode, action),
         profile: async (scope) => {
           const { chatId } = await runtime!.projects.around(scope);
+          const all = await steps!.all();
           const parts = [
             await aboutProject(project),
             aboutMode(state.mode),
-            aboutUndone(await steps!.all(), chatId),
+            aboutUndone(all, chatId),
+            await aboutReviewed(steps!, all, chatId),
           ];
           return parts.filter(Boolean).join('\n\n');
         },
@@ -142,6 +156,7 @@ export class Engine {
       await startHeld(runtime, scope);
       // One more question to the model after each message would cost more than it helps here.
       await runtime.learner.setLearning(scope, false);
+      if (!known) await setLimits(runtime, scope, usualLimits);
       const agentId = await agentIn(runtime, scope);
       await giveFolder(runtime, scope, agentId, project.root);
       return new Engine(project, runtime, agentId, scope, steps, sandbox, state, projectId, unlock);
@@ -225,6 +240,46 @@ export class Engine {
         return { ...one, suggested, ...(edit && { edit }) };
       }),
     );
+  }
+
+  /**
+   * In Auto mode, says yes to what may be done without the person. Whether nothing waits for them
+   * any more.
+   */
+  async answerAlone(jobId: Id): Promise<boolean> {
+    const asks = await this.waiting(jobId);
+    let left = asks.length;
+    for (const ask of asks) {
+      // Looked at each time, because the person may change it at any moment.
+      if (this.mode !== 'auto' || !goesAlone(ask.action)) continue;
+      await this.answer(ask, 'allow');
+      left--;
+    }
+    return left === 0;
+  }
+
+  /** What a task may use before it stops to ask. No cost is no limit. */
+  async limits(): Promise<Limits> {
+    const forms = await this.runtime.pluginForms(this.scope);
+    const values = forms.find(({ id }) => id === framework)?.settings?.values;
+    const { jobCap } = await this.runtime.costs.summary(this.scope);
+    return { steps: Number(values?.['maxSteps'] ?? usualLimits.steps), cost: jobCap };
+  }
+
+  /** Counts from the next message. Only a person may change it. */
+  async setLimits(limits: Partial<Limits>): Promise<void> {
+    await setLimits(this.runtime, this.scope, limits);
+  }
+
+  /** What this chat changed since the person last looked at it. */
+  async toReview(chatId: Id): Promise<Changed[]> {
+    return changesOf(this.steps, await this.steps.toReview(chatId));
+  }
+
+  /** With an answer for each file of `toReview`. */
+  async review(chatId: Id, reviewed: { file: Changed; kept: Kept }[]): Promise<void> {
+    const last = (await this.steps.toReview(chatId)).at(-1);
+    if (last) await putBack(this.steps, { chatId, jobId: last.jobId }, reviewed);
   }
 
   /** With `always`, the answer counts from now on, for the same thing in this project. */
@@ -316,6 +371,14 @@ export class Engine {
   watch(jobId: Id): Promise<AsyncIterable<JobEvent>> {
     return this.runtime.jobs.watch(this.scope, jobId);
   }
+}
+
+async function setLimits(runtime: NetroRuntime, scope: Scope, { steps, cost }: Partial<Limits>) {
+  if (cost !== undefined) await runtime.costs.setJobCap(scope, cost);
+  if (steps === undefined) return;
+  const forms = await runtime.pluginForms(scope);
+  const values = forms.find(({ id }) => id === framework)?.settings?.values ?? {};
+  await runtime.saveSettings(scope, framework, { ...values, maxSteps: steps });
 }
 
 const working: JobStatus[] = ['running', 'queued'];

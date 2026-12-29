@@ -287,3 +287,41 @@ test('what is typed when a question comes up is no answer to it, and is kept', a
   await expect(read(project, 'made.txt')).rejects.toThrow('ENOENT');
   expect(await engine.rules()).toEqual([]);
 });
+
+test('Auto mode works alone, lists what changed, and one part is put back', async () => {
+  const lines = Array.from({ length: 12 }, (_, n) => `line ${n}\n`);
+  const project = await shop.project('app', { 'a.txt': lines.join('') });
+  const engine = await shop.start(project);
+  const text = lines.with(1, 'ONE\n').with(10, 'TEN\n').join('');
+  shop.does(
+    ['folder_read', { path: 'a.txt' }],
+    ['folder_write', { path: 'a.txt', text }],
+    ['folder_write', { path: 'b.txt', text: 'new\n' }],
+  );
+  const screen = show(engine);
+  await screen.press(keys.shiftTab);
+  await sees(screen, 'Plan mode |');
+  await screen.press(keys.shiftTab);
+  await sees(screen, 'Auto mode |');
+  await type(screen, 'Go');
+  await sees(screen, 'It changed 2 files.');
+  expect(await read(project, 'a.txt')).toBe(text);
+  await type(screen, '/review');
+  await sees(screen, /1 of 2\. Changed: a\.txt \(\+2 -2\)[^]*4\. Keep this and the 1 after it/);
+  await screen.press('2');
+  await sees(screen, /Part 1 of 2[^]*2\. Put it back/);
+  await screen.press('2');
+  await sees(screen, 'Part 2 of 2');
+  await screen.press('1');
+  await sees(screen, /2 of 2\. New: b\.txt[^]*2\. Put back/);
+  await screen.press('1');
+  await sees(screen, 'Put back what you did not keep of 1 file:');
+  expect(await read(project, 'a.txt')).toBe(lines.with(10, 'TEN\n').join(''));
+  expect(await read(project, 'b.txt')).toBe('new\n');
+  await type(screen, '/review');
+  await sees(screen, 'There is nothing new to look at.');
+  await type(screen, '/limits steps 100');
+  await sees(screen, 'after 100 steps or $2.00');
+  await type(screen, '/limits steps 0');
+  await sees(screen, 'Problem: Write such as /limits steps 100');
+});

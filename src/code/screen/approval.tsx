@@ -1,43 +1,16 @@
-import { Box, Text, useInput, useWindowSize } from 'ink';
-import { useRef, useState } from 'react';
-import { counted, type Part } from '../diff.js';
+import { Box, Text } from 'ink';
+import { useState } from 'react';
+import { counted } from '../diff.js';
 import type { Ask } from '../engine.js';
 import { plain } from '../words.js';
 import { Choice, type Option } from './choice.js';
 import type { Draft } from './input.js';
+import { Lines, partLines, Parts, type Shown } from './lines.js';
 
 export type Reply =
   | { type: 'answer'; answer: 'allow' | 'deny'; always: boolean }
   | { type: 'parts'; chosen: boolean[] }
   | { type: 'instead' };
-
-interface Shown {
-  text: string;
-  color?: 'green' | 'red';
-  dim?: boolean;
-}
-
-const lineOf = (line: string): Shown =>
-  line.startsWith('+')
-    ? { text: line, color: 'green' }
-    : line.startsWith('-')
-      ? { text: line, color: 'red' }
-      : { text: line };
-
-/** Cut here and not by the screen, so that it is known how many rows there are. */
-const wrapped = (line: Shown, width: number): Shown[] =>
-  Array.from({ length: Math.max(1, Math.ceil(line.text.length / width)) }, (_, at) => ({
-    ...line,
-    text: line.text.slice(at * width, (at + 1) * width),
-  }));
-
-const partLines = (part: Part, at: number, all: number): Shown[] => [
-  {
-    text: all > 1 ? `Part ${at + 1} of ${all}, line ${part.after}` : `Line ${part.after}`,
-    dim: true,
-  },
-  ...part.lines.flatMap((line) => plain(line).split('\n').map(lineOf)),
-];
 
 /** All of what will happen, so that nobody allows what they did not see. */
 function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
@@ -110,9 +83,6 @@ function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
   return { title: `${plain(action.summary)}?`, lines };
 }
 
-/** Rows that everything else on the screen takes. */
-const others = 16;
-
 /** Shows what will happen, and asks. */
 export function Approval({
   ask,
@@ -125,25 +95,15 @@ export function Approval({
   draft: { current: Draft };
   onReply(reply: Reply): void;
 }) {
-  const { columns, rows } = useWindowSize();
   const [choosing, setChoosing] = useState(false);
-  const top = useRef(0);
-  const [, draw] = useState(0);
-  const { title, lines: whole } = contentOf(ask);
-  const lines = whole.flatMap((line) => wrapped(line, Math.max(20, columns - 2)));
-  const room = Math.max(5, rows - others);
-  const last = Math.max(0, lines.length - room);
-  useInput((_, key) => {
-    if (!key.pageUp && !key.pageDown) return;
-    top.current = Math.max(0, Math.min(last, top.current + (key.pageDown ? room : -room)));
-    draw((count) => count + 1);
-  });
-
+  const { title, lines } = contentOf(ask);
   const { edit, suggested } = ask;
   if (choosing && edit) {
     return (
       <Parts
         parts={edit.parts}
+        yes="Take this part"
+        no="Leave it out"
         onDone={(chosen) => (chosen ? onReply({ type: 'parts', chosen }) : setChoosing(false))}
       />
     );
@@ -163,21 +123,10 @@ export function Approval({
     options.push({ label: 'Deny always', value: { type: 'answer', answer: 'deny', always: true } });
   options.push({ label: 'Say what to do instead', value: { type: 'instead' } });
 
-  const shown = lines.slice(top.current, top.current + room);
   return (
     <Box flexDirection="column">
       <Text bold>{title}</Text>
-      {shown.map(({ text, color, dim }, at) => (
-        <Text key={at} {...(color && { color })} {...(dim && { dimColor: true })}>
-          {text || ' '}
-        </Text>
-      ))}
-      {last > 0 && (
-        <Text bold>
-          Lines {top.current + 1} to {top.current + shown.length} of {lines.length}. Page Up and
-          Page Down show the others.
-        </Text>
-      )}
+      <Lines lines={lines} />
       {rule && <Text dimColor>&quot;Always&quot; means: {plain(rule.text)}.</Text>}
       {more > 0 && <Text dimColor>{more} more to answer after this.</Text>}
       <Choice
@@ -186,51 +135,6 @@ export function Approval({
         onChoose={(value) => {
           if (value === 'parts') setChoosing(true);
           else if (value) onReply(value);
-        }}
-      />
-    </Box>
-  );
-}
-
-/** One part after another. */
-function Parts({ parts, onDone }: { parts: Part[]; onDone(chosen: boolean[] | undefined): void }) {
-  const [chosen, setChosen] = useState<boolean[]>([]);
-  const { columns, rows } = useWindowSize();
-  const at = chosen.length;
-  const lines = partLines(parts[at]!, at, parts.length).flatMap((line) =>
-    wrapped(line, Math.max(20, columns - 2)),
-  );
-  const room = Math.max(5, rows - others);
-  const [top, setTop] = useState(0);
-  useInput((_, key) => {
-    if (key.pageDown) setTop((now) => Math.min(Math.max(0, lines.length - room), now + room));
-    if (key.pageUp) setTop((now) => Math.max(0, now - room));
-  });
-  return (
-    <Box flexDirection="column">
-      {lines.slice(top, top + room).map(({ text, color, dim }, index) => (
-        <Text key={index} {...(color && { color })} {...(dim && { dimColor: true })}>
-          {text || ' '}
-        </Text>
-      ))}
-      {lines.length > room && (
-        <Text bold>
-          Lines {top + 1} to {Math.min(lines.length, top + room)} of {lines.length}. Page Up and
-          Page Down show the others.
-        </Text>
-      )}
-      <Choice
-        key={at}
-        options={[
-          { label: 'Take this part', value: true },
-          { label: 'Leave it out', value: false },
-        ]}
-        onChoose={(value) => {
-          if (value === undefined) return onDone(undefined);
-          const now = [...chosen, value];
-          setTop(0);
-          if (now.length === parts.length) onDone(now);
-          else setChosen(now);
         }}
       />
     </Box>

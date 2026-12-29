@@ -10,7 +10,7 @@ npm run tasks -- --model claude/claude-sonnet-5-6 redo pages   # only these
 It says how many were right, the cost, the time and the number of steps. `--keep` puts the result in `results/`, and the next run with the same model says what changed since. With a paid model it costs money, so it runs only when somebody asks for it.
 
 - Each task runs in a fresh copy. The check is put in after the work is done, so the assistant cannot read it.
-- Changes to files are allowed. The only commands allowed are those that run the project's tests or one of its scripts, because there is no sandbox yet (C12).
+- It runs in Auto mode. Outside the sandbox, and on Windows, only commands that run the project's tests or one of its scripts are allowed.
 
 ## Add a task
 

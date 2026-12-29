@@ -20,7 +20,8 @@ export interface Step {
   title: string;
   at: string;
   changes: Record<string, Change>;
-  kind: 'step' | 'undo';
+  /** A review is a person who put back some of it. */
+  kind: 'step' | 'undo' | 'review';
   undone: boolean;
   /** Put in a commit. */
   committed: boolean;
@@ -189,7 +190,9 @@ export class Steps {
   /** The steps of a chat that can be undone, the newest first. */
   async list(chatId?: Id): Promise<Step[]> {
     return (await this.all())
-      .filter((step) => step.kind === 'step' && !step.undone)
+      .filter(
+        (step) => step.kind !== 'undo' && !step.undone && Object.keys(step.changes).length > 0,
+      )
       .filter((step) => chatId === undefined || step.chatId === chatId)
       .reverse();
   }
@@ -212,7 +215,7 @@ export class Steps {
     const from = all.findIndex(({ id }) => id === stepId);
     if (from === -1 || all[from]!.undone) return { steps: [], files: [] };
     const since = all.slice(from);
-    const steps = since.filter((step) => step.kind === 'step' && !step.undone).reverse();
+    const steps = since.filter((step) => step.kind !== 'undo' && !step.undone).reverse();
     const files: Return[] = [];
     for (const path of new Set(steps.flatMap(({ changes }) => Object.keys(changes)))) {
       const own = since.flatMap(({ changes }) => changes[path] ?? []);
@@ -226,6 +229,40 @@ export class Steps {
       files.push({ path, to, now: now ?? null, edited });
     }
     return { steps, files: files.sort((a, b) => (a.path < b.path ? -1 : 1)) };
+  }
+
+  /** What this chat changed since the person last looked at it, the oldest first. */
+  async toReview(chatId: Id): Promise<Step[]> {
+    const own = (await this.all()).filter((step) => step.chatId === chatId && !step.undone);
+    const last = own.findLastIndex(({ kind }) => kind === 'review');
+    return own.slice(last + 1).filter(({ kind }) => kind === 'step');
+  }
+
+  /** Puts back what the person did not want to keep. They looked at the rest too. */
+  review(
+    about: Omit<About, 'title'>,
+    wanted: { path: string; now: State | null; to: State | null | Buffer }[],
+  ): Promise<void> {
+    return this.turns.take(async () => {
+      for (const { path, now } of wanted) {
+        if (!sameState(await this.copies.state(path), now))
+          throw new Problem(`${path} was changed while you looked. Nothing was put back.`);
+      }
+      const changes: Record<string, Change> = {};
+      try {
+        for (const { path, now, to } of wanted) {
+          const state = Buffer.isBuffer(to)
+            ? await this.copies.add(to, now && 'mode' in now ? now.mode : 0o644)
+            : to;
+          await this.copies.putBack(path, state);
+          changes[path] = { before: now, after: state };
+        }
+      } finally {
+        const paths = Object.keys(changes);
+        const title = `Put back what you did not keep of ${paths.length === 1 ? paths[0] : `${paths.length} files`}`;
+        await this.add({ ...about, title, changes, kind: 'review' });
+      }
+    });
   }
 
   /**

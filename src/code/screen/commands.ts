@@ -1,14 +1,12 @@
 import type { Id } from '@netro-runtime/contracts';
 import type { Conversation } from '../conversation.js';
-import { counted } from '../diff.js';
 import { modelChoice, modelName } from '../models.js';
 import { modes } from '../mode.js';
 import { Problem } from '../problem.js';
-import { textOf } from '../diff.js';
 import { siteOf, usualSites } from '../sandbox.js';
 import { usableModels } from '../setup.js';
-import type { Step } from '../steps.js';
-import { plain } from '../words.js';
+import { type Changed, changesOf, type Kept, listOf } from '../review.js';
+import { dollars, files, plain } from '../words.js';
 import type { Option } from './choice.js';
 
 /** What a command may do with the screen. */
@@ -16,6 +14,8 @@ export interface Desk {
   chat: Conversation;
   /** Has the person choose. Nothing if they pressed Esc. */
   choose<T>(title: string, options: Option<T>[]): Promise<T | undefined>;
+  /** Has the person look at changes. Nothing if they pressed Esc. */
+  review(changed: Changed[]): Promise<{ file: Changed; kept: Kept }[] | undefined>;
   /** Shows another chat, or a new one. */
   open(chatId?: Id): Promise<void>;
   refresh(): Promise<void>;
@@ -31,7 +31,6 @@ interface Command {
 
 const when = (at: string) =>
   new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const files = (count: number) => (count === 1 ? '1 file' : `${count} files`);
 const note = ({ chat }: Desk, text: string) => chat.add({ type: 'note', text });
 
 const setMode = (mode: keyof typeof modes): Command => ({
@@ -39,6 +38,11 @@ const setMode = (mode: keyof typeof modes): Command => ({
   async run(desk) {
     await desk.chat.engine.setMode(mode);
     note(desk, `${modes[mode].name} mode. ${modes[mode].about}.`);
+    if (mode === 'auto' && (await desk.chat.engine.sandbox.problem()) !== undefined)
+      note(
+        desk,
+        'There is no sandbox here, so it still asks before each command. /sites says why.',
+      );
     await desk.refresh();
   },
 });
@@ -46,14 +50,16 @@ const setMode = (mode: keyof typeof modes): Command => ({
 export const commands: Record<string, Command> = {
   plan: setMode('plan'),
   ask: setMode('ask'),
+  auto: setMode('auto'),
   go: {
-    about: 'Says that the plan is right, and starts the work in Ask mode',
-    async run(desk) {
+    about: 'Starts the work of a plan in Ask mode. /go auto does it in Auto mode',
+    async run(desk, words) {
       const { engine } = desk.chat;
       if (engine.mode !== 'plan' || desk.chat.now.state !== 'idle' || !desk.chat.id) {
         return note(desk, 'There is no plan to start. /plan sets Plan mode.');
       }
-      await engine.setMode('ask');
+      if (words !== '' && words !== 'auto') return note(desk, 'Write /go, or /go auto.');
+      await engine.setMode(words === 'auto' ? 'auto' : 'ask');
       await desk.refresh();
       await desk.chat.send('The plan is right. Do it now.');
     },
@@ -63,33 +69,28 @@ export const commands: Record<string, Command> = {
     async run(desk) {
       const { steps } = desk.chat.engine;
       const found = await steps.list(desk.chat.id ?? '');
-      if (found.length === 0) return note(desk, 'This chat has changed no files.');
-      const { copies } = steps;
-      const first = new Map<string, Step['changes'][string]>();
-      for (const { changes } of found.toReversed()) {
-        for (const [path, change] of Object.entries(changes)) {
-          first.set(path, {
-            before: first.get(path)?.before ?? change.before,
-            after: change.after,
-          });
-        }
-      }
-      const lines: string[] = [];
-      for (const [path, { before, after }] of first) {
-        const text = async (state: typeof before) => {
-          const bytes = await copies.read(state);
-          return bytes ? textOf(bytes) : '';
-        };
-        const [was, is] = [await text(before), await text(after)];
-        const kind = before === null ? 'new' : after === null ? 'deleted' : 'changed';
-        const count = was === undefined || is === undefined ? undefined : counted(was, is);
-        lines.push(
-          `  ${plain(path)}  ${kind}${count ? `  +${count.added} -${count.removed}` : ''}`,
-        );
-      }
+      const changed = await changesOf(steps, found.reverse());
+      if (changed.length === 0) return note(desk, 'This chat has changed no files.');
+      const count = `${files(changed.length)} in ${found.length} ${found.length === 1 ? 'step' : 'steps'}`;
+      note(desk, `${count}. /undo goes back.\n${listOf(changed)}`);
+    },
+  },
+  review: {
+    about: 'Goes through what this chat changed, to keep it or put it back',
+    async run(desk) {
+      const { chat } = desk;
+      if (chat.now.state !== 'idle') return note(desk, 'Stop what it is doing first, with Esc.');
+      const changed = chat.id === undefined ? [] : await chat.engine.toReview(chat.id);
+      if (changed.length === 0) return note(desk, 'There is nothing new to look at.');
+      const reviewed = await desk.review(changed);
+      if (!reviewed) return note(desk, 'Nothing was put back.');
+      await chat.engine.review(chat.id!, reviewed);
+      const back = reviewed.filter(({ kept }) => !kept.every(Boolean));
       note(
         desk,
-        `${files(first.size)} in ${found.length} ${found.length === 1 ? 'step' : 'steps'}. /undo goes back.\n${lines.join('\n')}`,
+        back.length === 0
+          ? 'You kept everything.'
+          : `Put back what you did not keep of ${files(back.length)}:\n${back.map(({ file }) => `  ${plain(file.path)}`).join('\n')}\n/undo has it too, if you want it again.`,
       );
     },
   },
@@ -242,6 +243,30 @@ export const commands: Record<string, Command> = {
       if (chosen === undefined) return;
       await engine.setSites(sites.filter((one) => one !== chosen));
       note(desk, `Commands do not reach ${chosen} any more.`);
+    },
+  },
+  limits: {
+    about: 'How much a task may use before it asks. Such as /limits steps 100, or cost 5',
+    async run(desk, words) {
+      const { engine } = desk.chat;
+      if (words !== '') {
+        const [, what, given] = /^(steps|cost)\s+\$?(\d+(?:\.\d+)?|none)$/.exec(words) ?? [];
+        const amount = given === 'none' ? null : Number(given);
+        const fits =
+          what === 'cost' ||
+          (what === 'steps' && Number.isInteger(amount) && amount! >= 1 && amount! <= 500);
+        if (!fits) {
+          throw new Problem(
+            'Write such as /limits steps 100, with 1 to 500, or /limits cost 5, in dollars. /limits cost none takes that one away.',
+          );
+        }
+        await engine.setLimits(what === 'steps' ? { steps: amount! } : { cost: amount });
+      }
+      const { steps, cost } = await engine.limits();
+      note(
+        desk,
+        `A task stops to ask after ${steps} steps${cost === null ? ', whatever it costs' : ` or ${dollars(cost)}, whichever comes first`}.`,
+      );
     },
   },
   setup: { about: 'Adds a key, or a model on this computer', run: async (desk) => desk.setup() },

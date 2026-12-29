@@ -127,6 +127,13 @@ export class Copies {
     await rename(unfinished, place);
   }
 
+  /** Keeps a file that is not in the project yet. */
+  async add(bytes: Buffer, mode: number): Promise<State> {
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    await this.keep(hash, bytes);
+    return { hash, mode };
+  }
+
   async read(state: State | null): Promise<Buffer | undefined> {
     if (state === null || 'link' in state) return undefined;
     return unpack(await readFile(this.place(state.hash)));
