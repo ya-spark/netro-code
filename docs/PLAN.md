@@ -10,9 +10,9 @@ Last updated: 29 December 2026. Nothing is built yet.
 - Netro Code works independently, and can also be called by the VS Code extension or by NetroBot. After the command line tool, the VS Code extension comes first, then NetroBot.
 - The command is `netro code`. `netro` is one command for all of Netro, so other parts can be added to it later.
 - The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
-- The runtime has a repo of its own, [`netro-runtime`](https://github.com/ya-spark/netro-runtime). Netro Assistant, Netro Agents and Netro Code share it. It is only planned so far, and the code is still in `netrobot`.
+- The runtime has a repo of its own, [`netro-runtime`](https://github.com/ya-spark/netro-runtime). Netro Assistant, Netro Agents and Netro Code share it. `netrobot` already uses it as packages.
 - Netro Code is private and proprietary. Code that only coding needs stays in this repo, and never goes into `netrobot`, which is public.
-- Building starts after `netrobot` uses the runtime from its own repo, which is step 2 of the [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md#order-of-work). The runtime's changes for coding come next, and then Netro Code.
+- The runtime's changes for coding are done, so building can start.
 - It starts in Ask mode, which asks before each change and command.
 - It works on Windows from the start. In Auto mode there, it still asks before commands that no rule allows, until the Windows sandbox is reliable.
 - `netrobot` has priority 1 and `netro-code` priority 2. `netro-gateway` grows alongside both.
@@ -34,27 +34,27 @@ Netro Code is a program of its own, made of plugins on the shared runtime. A per
 
 ## What it gets from the runtime
 
-The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md) says what moves out of `netrobot` and when. This was checked in the `netrobot` code on 29 December 2026. The core does not depend on the web server or the web app. It does start NetroBot's own parts, such as the main assistant and schedules, so those are separated first.
+The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md) says how the runtime came out of `netrobot`. It starts by itself, without NetroBot.
 
 | Part | Use it as it is? |
 | --- | --- |
 | AI models: Claude, OpenAI, Gemini, Ollama | Yes |
-| Agent frameworks: LangGraph, Strands | Yes, with the changes below |
+| Agent frameworks: LangGraph, Strands | Yes |
 | Permission gate, rules and approvals | Yes. It already has "change" and "run" as kinds of action, and allow or deny, once or always |
 | Encrypted keys, activity log, chats, costs and monthly cap | Yes |
 | Skills, and MCP tools through gateways | Yes |
-| Memory | Mostly. It has a "project" layer in its data types, but no way yet to add a project's memory |
+| Memory | Yes. A project has a memory of its own |
 | Plugin SDK and its test kits | Yes |
 | Web app | Not part of the runtime. It stays in `netrobot`, and the Code section uses it later |
 
-**What the runtime needs first.** These also make Netro Assistant better, and are built in `netro-runtime` once the code is there:
+**What the runtime added for coding.** Netro Assistant uses these too:
 
-1. **Long tasks.** A long chat is summarised before a job starts, but nothing is shortened while the job runs. A coding task reads many files and would fill what the model can read.
-2. **Prompt caching.** Our requests never ask Claude to cache what they repeat. Coding sends the same long text many times, so this matters for cost.
-3. **Text that must be exact.** Content marked as from outside is first rewritten by a separate reader, for safety. Code has to arrive word for word, so files in a trusted project skip the reader. The sandbox and the permission gate protect the user instead.
-4. **Files and commands.** Item 022 in the [platform queue](https://github.com/ya-spark/netro-platform/blob/main/QUEUE.md) is already planned. We build it once, to suit both, and Netro Code adds what only coding needs.
+1. **[Long tasks](https://github.com/ya-spark/netro-runtime/blob/main/docs/LONG-TASKS.md).** When a job has read a lot, its steps are put in short, and it goes on from there.
+2. **[Prompt caching](https://github.com/ya-spark/netro-runtime/blob/main/docs/LONG-TASKS.md#what-repeats-costs-less).** Claude keeps what is sent again and again, which costs much less.
+3. **[Files, commands and exact text](https://github.com/ya-spark/netro-runtime/blob/main/docs/FOLDERS.md).** An agent works in the folders a person chose. In a trusted one it reads files word for word. Netro Code adds what only coding needs.
+4. **[Limits and projects](https://github.com/ya-spark/netro-runtime/blob/main/docs/PRODUCT.md).** A mode such as Plan is a limit that no rule can loosen. A project has its own chats and memory.
 
-**How the code is shared.** The runtime is published as npm packages, and `netro-code` uses them at an exact version. It does not include `netrobot`. The runtime never mentions Netro Code.
+**How the code is shared.** The runtime is made into npm packages, and `netro-code` uses them at an exact version. Until they are published, it keeps built copies, as `netrobot` does. It does not include `netrobot`. The runtime never mentions Netro Code.
 
 **The `netro` command.** It only finds the part that was asked for, such as `code`, and starts it. Netro Code brings it first, because nothing else uses it yet. The `netrobot` command stays as it is for now.
 
