@@ -22,7 +22,7 @@ netro code
 
 The first time, it asks for one thing: a key for Claude, OpenAI or Gemini, or a model on your own computer with [Ollama](https://ollama.com), which is free and works without the internet. It also finds a key in `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. If NetroBot is on the same computer, it offers to copy its keys.
 
-It asks before it changes a file or runs a command. `/plan` makes it only read. `/auto` lets it work on its own in the project, and `/review` goes through what it changed. `/undo` goes back. `/github` lets it open pull requests and read issues. `/help` shows the rest.
+It asks before it changes a file or runs a command. `/plan` makes it only read. `/auto` lets it work on its own in the project, and `/review` goes through what it changed. `/undo` goes back. `/github` lets it open pull requests and read issues. `/servers` adds tools from MCP servers. `/help` shows the rest.
 
 In a script it does one task and ends: `netro code --mode auto --json "Fix the failing test"`. `netro code --help` has the rest.
 
