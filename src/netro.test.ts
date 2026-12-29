@@ -8,17 +8,19 @@ import { fakeOllama } from './testing/fake-ollama.js';
 
 const program = fileURLToPath(new URL('../bin/netro.js', import.meta.url));
 let home: string;
+let work: string;
 let ai: Awaited<ReturnType<typeof fakeOllama>>;
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), 'netro-code-'));
+  work = await mkdtemp(join(tmpdir(), 'netro-work-'));
   ai = await fakeOllama(({ messages }) => ({
     text: messages.at(-1)!.content.includes('2 + 2') ? 'It is 4.' : 'I do not know.',
   }));
 });
 afterEach(async () => {
   await ai.close();
-  await rm(home, { recursive: true, maxRetries: 10 });
+  for (const folder of [home, work]) await rm(folder, { recursive: true, maxRetries: 10 });
 });
 
 /** Runs the built program, as a person does. */
@@ -33,7 +35,7 @@ function netro(words: string[], more: Record<string, string> = {}) {
     ...more,
   };
   return new Promise<{ exit: number | null; out: string; error: string }>((done, failed) => {
-    const child = spawn(process.execPath, [program, ...words], { env });
+    const child = spawn(process.execPath, [program, ...words], { env, cwd: work });
     let out = '';
     let error = '';
     child.stdout.setEncoding('utf8').on('data', (text: string) => (out += text));
@@ -44,11 +46,18 @@ function netro(words: string[], more: Record<string, string> = {}) {
 }
 
 test('answers a question', async () => {
-  const words = ['code', '--model', 'ollama/fake', 'what is 2 + 2?'];
+  const words = ['code', '--trust', '--model', 'ollama/fake', 'what is 2 + 2?'];
   expect(await netro(words)).toEqual({ exit: 0, out: 'It is 4.\n', error: '' });
   // Also when its data is there already, with the model from the environment.
   const again = await netro(['code', 'what is 2 + 2?'], { NETRO_CODE_MODEL: 'ollama/fake' });
   expect(again).toEqual({ exit: 0, out: 'It is 4.\n', error: '' });
+});
+
+test('a folder that is not trusted sends nothing to an AI model', async () => {
+  const { exit, error } = await netro(['code', '--model', 'ollama/fake', 'what is 2 + 2?']);
+  expect(exit).toBe(1);
+  expect(error).toContain('If you trust what is in it, add --trust.');
+  expect(ai.requests).toEqual([]);
 });
 
 test('lists its parts, and says so when there is no such part', async () => {
@@ -62,7 +71,7 @@ test('lists its parts, and says so when there is no such part', async () => {
 });
 
 test('says plainly what is missing or wrong', async () => {
-  const without = await netro(['code', 'hello']);
+  const without = await netro(['code', '--trust', 'hello']);
   expect(without).toMatchObject({ exit: 1, out: '' });
   expect(without.error).toContain('needs an AI model');
   const wrong = await netro(['code', '--model', 'nobody/x', 'hello']);

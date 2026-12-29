@@ -17,11 +17,18 @@ A folder becomes a project, with its own rules, memory and chats.
 
 ## Done when
 
-- [ ] A folder that is not trusted sends nothing to an AI model.
-- [ ] A repo with a file that tries to allow commands gets no extra permission.
-- [ ] A rule in `AGENTS.md` is followed without being repeated in the chat.
-- [ ] Something remembered in one project does not appear in another.
-- [ ] `git status` is clean after using Netro Code without changing any files.
+- [x] A folder that is not trusted sends nothing to an AI model.
+- [x] A repo with a file that tries to allow commands gets no extra permission.
+- [x] A rule in `AGENTS.md` is followed without being repeated in the chat.
+- [x] Something remembered in one project does not appear in another.
+- [x] `git status` is clean after using Netro Code without changing any files.
+
+## How it is built
+
+- Each project has a database of its own, in `.netro-code/projects`. So two projects can be open at the same time, and nothing can get from one to the other. A second window in the same project says that it is open already.
+- `netro code --continue` goes on in the last chat. Choosing another one, and seeing what it remembers, come with the screen in C06.
+- Nothing in a repo is read as a setting. `AGENTS.md` is only told to the AI model.
+- It remembers only what you ask it to.
 
 ## Not in this item
 
