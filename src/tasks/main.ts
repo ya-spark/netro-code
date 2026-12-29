@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openWith } from '../code/open.js';
 import type { Project } from '../code/project.js';
+import { closeSandbox } from '../code/sandbox.js';
 import { dollars } from '../code/words.js';
 import { allTasks, perform, type Result, tasksFolder } from './task.js';
 
@@ -105,3 +106,4 @@ async function main(): Promise<number> {
 }
 
 process.exitCode = await main();
+await closeSandbox();

@@ -28,14 +28,14 @@ Someone new can install Netro Code and make their first change.
 
 ## For Yaseen to decide before it is published
 
-- Whether users may read the built code. In an npm package they can.
+- Whether users may read the built code. In the package it is made small, which makes it hard to read but not secret.
 - Free or paid, and whether the name is free to use.
 
 ## How it is built
 
-- `scripts/pack.mjs` puts everything into one file for `npm install`, with the libraries at the versions that were tested. Every pull request installs it on Linux and Windows.
+- `scripts/pack.mjs` puts everything into one file of 2 MB for `npm install`, with the libraries at the versions that were tested. Their licences are in `LIBRARIES.txt`. Every pull request installs it on Linux and Windows, and tries it.
 - `src/code/setup.ts` keeps the keys and the usual model for all projects, encrypted with a key in a file of its own. `/setup` opens the first questions again, and `/model` changes the model of one project.
 - The first run shows the model that the runtime suggests for each provider. The results of C02 decide that, once there are some.
 - `src/code/netrobot.ts` reads the keys of NetroBot, only after a yes.
 - `src/code/update.ts` asks npm for the newest version, at most once a day. It does nothing until the package is published. `NETRO_CODE_NO_UPDATE_CHECK` turns it off.
-- Tried on Linux: installing took under a minute, OpenAI refused a wrong key and it asked again, and a local model was found and used. A right key of a paid provider has not been tried.
+- Tried on Linux: installing took a second, OpenAI refused a wrong key and it asked again, and a local model was found and used. A right key of a paid provider has not been tried.

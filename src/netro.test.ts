@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { fakeOllama } from './testing/fake-ollama.js';
 
-const program = fileURLToPath(new URL('../bin/netro.js', import.meta.url));
+// Or the one that was packed and installed, to see that it works too.
+const program =
+  process.env['NETRO_PROGRAM'] || fileURLToPath(new URL('../bin/netro.js', import.meta.url));
 let home: string;
 let work: string;
 let ai: Awaited<ReturnType<typeof fakeOllama>>;
@@ -81,4 +83,17 @@ test('says plainly what is missing or wrong', async () => {
   expect(away).toMatchObject({ exit: 1 });
   expect(away.error).toContain('Could not reach Ollama');
   ai = await fakeOllama(() => ({}));
+});
+
+test('a command runs, in the sandbox or without it', async () => {
+  // Nobody is there to say yes, so it is only asked for.
+  const more = { NETRO_CODE_MODEL: 'ollama/fake' };
+  await ai.close();
+  ai = await fakeOllama(() => ({ use: [{ name: 'run_command', input: { command: 'echo hi' } }] }));
+  const { exit, error } = await netro(['code', '--trust', 'Go'], {
+    ...more,
+    OLLAMA_HOST: ai.address,
+  });
+  expect(error).toContain('It wanted to change something or run a command');
+  expect(exit).toBe(1);
 });

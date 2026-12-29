@@ -24,6 +24,8 @@ The first time, it asks for one thing: a key for Claude, OpenAI or Gemini, or a 
 
 It asks before it changes a file or runs a command. `/plan` makes it only read, and `/undo` goes back. `/help` shows the rest.
 
+On Linux and Mac, commands run in a sandbox: they change files only in the project, and reach only the places that libraries come from. On Linux this needs two programs: `sudo apt-get install bubblewrap socat`. On Windows there is no sandbox yet, and you see each command first.
+
 **What it keeps.** Everything is in `.netro-code` in your home folder: chats, memory, rules, copies of files from before each change, and your keys, encrypted. Nothing is written into your projects, and no usage data is collected.
 
 **Remove it.** `npm uninstall --global netro`, and delete `.netro-code` in your home folder. Your projects stay as they are.

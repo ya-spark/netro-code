@@ -2,10 +2,12 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { isPluginError } from '@netro-runtime/contracts';
 import { ask } from './ask.js';
+import type { Engine } from './engine.js';
 import { providers } from './models.js';
 import { openWith } from './open.js';
 import { Problem } from './problem.js';
 import { homeFolder, isTrusted, type Project, projectAt, trust } from './project.js';
+import { closeSandbox } from './sandbox.js';
 import { homeOf } from './setup.js';
 import { aboutUpdate, program } from './update.js';
 
@@ -49,7 +51,7 @@ export async function code(words: string[]): Promise<number> {
         // What was not finished is shown first.
         const open = last && (await engine.unfinished(last.id)).length > 0;
         const { show } = await import('./screen/show.js');
-        const news = aboutUpdate(homeOf(project), await program());
+        const news = newsFor(engine);
         await show({
           engine,
           needsSetup,
@@ -68,6 +70,7 @@ export async function code(words: string[]): Promise<number> {
       await ask(engine, text, write, values.continue ? last?.id : undefined);
     } finally {
       await engine.close();
+      await closeSandbox();
     }
     return 0;
   } catch (error) {
@@ -75,6 +78,17 @@ export async function code(words: string[]): Promise<number> {
     console.error(error.message);
     return 1;
   }
+}
+
+/** What is good to know at the start, when it is known. */
+async function newsFor(engine: Engine): Promise<string | undefined> {
+  const [update, problem] = await Promise.all([
+    aboutUpdate(homeOf(engine.project), await program()),
+    engine.sandbox.problem(),
+  ]);
+  const sandbox =
+    problem && `${problem}\nUntil then commands run without one, and you see each one first.`;
+  return [update, sandbox].filter(Boolean).join('\n') || undefined;
 }
 
 function read(words: string[]) {
