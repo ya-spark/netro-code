@@ -2,7 +2,7 @@ import { lstat, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Id } from '@netro-runtime/contracts';
 import type { State } from './copies.js';
-import { git, type GitResult } from './git.js';
+import { filtered, git, type GitResult } from './git.js';
 import { Problem } from './problem.js';
 import type { Project } from './project.js';
 import type { Change, Step, Steps } from './steps.js';
@@ -81,7 +81,8 @@ export class Commits {
   async look(chatId: Id) {
     await this.check();
     const plan = await this.plan(chatId);
-    const status = lines(await this.git(['status', '--porcelain=v1', '-z', '--no-renames']));
+    const words = ['status', '--porcelain=v1', '-z', '--no-renames', '--ignore-submodules=dirty'];
+    const status = lines(await this.git(words));
     const others = status
       .map((line) => ({ path: line.slice(3), kind: line.slice(0, 2).trim() }))
       .filter(({ path }) => !plan.files.includes(path));
@@ -114,6 +115,7 @@ export class Commits {
     const head = await this.ask(['rev-parse', '--quiet', '--verify', 'HEAD^{commit}']);
     await this.git(head ? ['read-tree', head] : ['read-tree', '--empty'], { env });
     const ignored = await this.ignored([...changes.keys()]);
+    const filters = await filtered(this.project.root, [...changes.keys()]);
     const entries: Made['entries'] = new Map();
     const left: Plan['left'] = [];
     for (const [path, own] of [...changes].sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -124,7 +126,9 @@ export class Commits {
             ? 'Git ignores it.'
             : (await this.isElsewhere(path))
               ? 'It is in a git repo of its own.'
-              : undefined;
+              : filters.has(path)
+                ? `A program of this project, the filter "${filters.get(path)}", changes it on its way into git, and is not run here. The user can commit it.`
+                : undefined;
       if (why !== undefined) {
         left.push({ path, why });
         continue;
@@ -282,6 +286,7 @@ export class Commits {
         input: Buffer.from(message),
         env,
         patience,
+        checks: true,
       });
       if (result.code !== 0) {
         if (branch !== undefined) await this.leave(branch, made);

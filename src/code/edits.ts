@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
-import { relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { type Action, type Id, type Json, PluginFailure } from '@netro-runtime/contracts';
 import type { Database } from '@netro-runtime/core';
 import { type Part, partsOf, patch, textOf, withParts } from './diff.js';
@@ -23,6 +23,13 @@ export async function pathIn({ root }: Project, given: unknown): Promise<string 
   const path = await realpath(full).catch(() => full);
   if (!inside(root, path)) return undefined;
   return relative(root, path).split(sep).join('/');
+}
+
+/** Where a path really is, also if there is nothing yet. */
+export async function realPlace(path: string): Promise<string> {
+  const real = await realpath(path).catch(() => undefined);
+  if (real !== undefined || dirname(path) === path) return real ?? path;
+  return join(await realPlace(dirname(path)), basename(path));
 }
 
 const bytesAt = ({ root }: Project, path: string) =>
