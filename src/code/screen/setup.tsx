@@ -25,12 +25,34 @@ export interface SetupScreenProps {
 
 const nameOf = (id: string) => providers.find((provider) => provider.id === id)!.name;
 
+/** Takes a key that is pasted, without showing it. */
+export function KeyInput({
+  text,
+  onKey,
+  onLeave,
+}: {
+  text: string;
+  onKey(key: string): void;
+  onLeave(): void;
+}) {
+  const draft = useRef<Draft>({ text: '', at: 0, keyAt: 0 });
+  useInput((_, key) => {
+    if (key.escape) onLeave();
+  });
+  return (
+    <>
+      <Text>{text}</Text>
+      <Text dimColor>It is kept encrypted on this computer, and no AI model gets to see it.</Text>
+      <Input draft={draft} isActive isSecret hint="Your key" onSend={onKey} />
+    </>
+  );
+}
+
 /** Asks for the one thing that is needed: an AI key, or a model on this computer. */
 export function SetupScreen({ engine, onDone }: SetupScreenProps) {
   const [step, setStep] = useState<Step>({ type: 'start' });
   const [problem, setProblem] = useState<string>();
   const [others, setOthers] = useState<string[]>([]);
-  const draft = useRef<Draft>({ text: '', at: 0, keyAt: 0 });
   useEffect(() => void keysInNetroBot().then(setOthers), []);
 
   const go = (next: Step, wrong?: string) => {
@@ -52,10 +74,6 @@ export function SetupScreen({ engine, onDone }: SetupScreenProps) {
       else go({ type: 'no local' }, 'Ollama has no model yet that can use tools.');
       return undefined;
     });
-
-  useInput((_, key) => {
-    if (key.escape && step.type === 'key') go({ type: 'start' });
-  });
 
   return (
     <Box flexDirection="column" marginBottom={1}>
@@ -87,31 +105,19 @@ export function SetupScreen({ engine, onDone }: SetupScreenProps) {
               );
             }
             if (id === 'ollama') return findLocal();
-            draft.current = { text: '', at: 0, keyAt: 0 };
             go({ type: 'key', provider: providers.find((provider) => provider.id === id)! });
           }}
         />
       )}
       {step.type === 'key' && (
-        <>
-          <Text>
-            Paste your key for {step.provider.name}, and press Enter. You make one at{' '}
-            {step.provider.page}. Esc goes back.
-          </Text>
-          <Text dimColor>
-            It is kept encrypted on this computer, and no AI model gets to see it.
-          </Text>
-          <Input
-            draft={draft}
-            isActive
-            isSecret
-            hint="Your key"
-            onSend={(key) => {
-              const { id } = step.provider;
-              work('Trying the key', step, () => useKeys(engine, { [id]: key }));
-            }}
-          />
-        </>
+        <KeyInput
+          text={`Paste your key for ${step.provider.name}, and press Enter. You make one at ${step.provider.page}. Esc goes back.`}
+          onKey={(key) => {
+            const { id } = step.provider;
+            work('Trying the key', step, () => useKeys(engine, { [id]: key }));
+          }}
+          onLeave={() => go({ type: 'start' })}
+        />
       )}
       {step.type === 'wait' && <Text dimColor>{step.text}</Text>}
       {step.type === 'local' && (

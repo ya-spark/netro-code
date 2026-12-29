@@ -29,6 +29,8 @@ const doing: Record<string, [now: string, done: string, many: string]> = {
   save_memory: ['Remembering', 'Remembered', ''],
   forget_memory: ['Forgetting', 'Forgot', ''],
   git_commit: ['Committing', 'Committed', ''],
+  open_pull_request: ['Opening a pull request', 'Opened a pull request', ''],
+  read_github: ['Reading on GitHub', 'Read on GitHub', 'Read %n things on GitHub'],
   git_changes: ['Looking at what changed', 'Looked at what changed', ''],
 };
 

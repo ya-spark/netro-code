@@ -176,7 +176,7 @@ export function withGit(gateways: Gateways, options: GitOptions): Gateways {
 const leftLine = ({ path, why }: { path: string; why: string }) => `${path}: ${why}`;
 
 /** What is wrong in the project is for the agent to read, and not a mistake in this program. */
-async function asFailure<T>(run: () => Promise<T>): Promise<T> {
+export async function asFailure<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {

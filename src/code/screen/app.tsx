@@ -13,7 +13,7 @@ import { Choice, type Option } from './choice.js';
 import { type Desk, isCommand, runCommand } from './commands.js';
 import { type Draft, Input } from './input.js';
 import { Review, type Reviewed } from './review.js';
-import { SetupScreen } from './setup.js';
+import { KeyInput, SetupScreen } from './setup.js';
 
 export interface AppProps {
   engine: Engine;
@@ -51,6 +51,7 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
     changed: Changed[];
     answer(reviewed: Reviewed | undefined): void;
   }>();
+  const [forKey, setForKey] = useState<{ text: string; answer(key: string | undefined): void }>();
   const [instead, setInstead] = useState(false);
 
   /** What is over is written once, above the rest, and scrolls away with the terminal. */
@@ -127,6 +128,16 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
           },
         }),
       ),
+    askKey: (text) =>
+      new Promise((done) =>
+        setForKey({
+          text,
+          answer(key) {
+            setForKey(undefined);
+            done(key);
+          },
+        }),
+      ),
     open,
     refresh,
     setup: () => setInSetup(true),
@@ -135,7 +146,8 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
 
   const { now } = chat.current;
   const { state } = now;
-  const typing = !inSetup && !reviewing && asking === undefined && (state !== 'asking' || instead);
+  const typing =
+    !inSetup && !reviewing && !forKey && asking === undefined && (state !== 'asking' || instead);
 
   const send = (text: string) => {
     setInstead(false);
@@ -160,7 +172,7 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
       const next = nextMode[engine.mode];
       return void engine.setMode(next).then(redraw, problem);
     }
-    if (key.escape && asking === undefined && !reviewing && !inSetup) {
+    if (key.escape && asking === undefined && !reviewing && !forKey && !inSetup) {
       if (instead) return setInstead(false);
       if (state !== 'idle') chat.current!.stop().catch(problem);
     }
@@ -192,6 +204,13 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
         {inSetup && <SetupScreen engine={engine} onDone={setupDone} />}
         {asking && (
           <Choice title={asking.title} options={asking.options} onChoose={asking.answer} />
+        )}
+        {forKey && (
+          <KeyInput
+            text={forKey.text}
+            onKey={forKey.answer}
+            onLeave={() => forKey.answer(undefined)}
+          />
         )}
         {reviewing && <Review changed={reviewing.changed} onDone={reviewing.answer} />}
         {!asking && !inSetup && state === 'asking' && !instead && now.asks[0] && (

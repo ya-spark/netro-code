@@ -4,7 +4,8 @@ import { modelChoice, modelName } from '../models.js';
 import { modes } from '../mode.js';
 import { Problem } from '../problem.js';
 import { siteOf, usualSites } from '../sandbox.js';
-import { usableModels } from '../setup.js';
+import { mostSteps } from '../engine.js';
+import { homeOf, Setup, usableModels } from '../setup.js';
 import { type Changed, changesOf, type Kept, listOf } from '../review.js';
 import { dollars, files, plain } from '../words.js';
 import type { Option } from './choice.js';
@@ -16,6 +17,8 @@ export interface Desk {
   choose<T>(title: string, options: Option<T>[]): Promise<T | undefined>;
   /** Has the person look at changes. Nothing if they pressed Esc. */
   review(changed: Changed[]): Promise<{ file: Changed; kept: Kept }[] | undefined>;
+  /** Has the person paste a key, which is not shown. Nothing if they pressed Esc. */
+  askKey(text: string): Promise<string | undefined>;
   /** Shows another chat, or a new one. */
   open(chatId?: Id): Promise<void>;
   refresh(): Promise<void>;
@@ -245,6 +248,31 @@ export const commands: Record<string, Command> = {
       note(desk, `Commands do not reach ${chosen} any more.`);
     },
   },
+  github: {
+    about: 'Adds a token for GitHub, for pull requests and issues',
+    async run(desk) {
+      const { engine } = desk.chat;
+      const setup = await Setup.read(homeOf(engine.project));
+      if (setup.keyOf('github') !== undefined) {
+        const answer = await desk.choose('There is a token for GitHub.', [
+          { label: 'Use another one', value: 'other' as const },
+          { label: 'Forget it', value: 'forget' as const },
+        ]);
+        if (answer === undefined) return;
+        if (answer === 'forget') {
+          await setup.save({ forget: ['github'] });
+          return note(desk, 'Forgotten here. To end it, delete it on GitHub too.');
+        }
+      }
+      const key = await desk.askKey(
+        'Paste a token for GitHub, and press Enter. You make one at https://github.com/settings/personal-access-tokens/new. Choose the repositories it is for, and allow it to read and write pull requests, and to read issues, contents and actions. Esc goes back.',
+      );
+      if (key === undefined) return;
+      const who = await engine.github.whose(key.trim());
+      await setup.save({ keys: { github: key.trim() } });
+      note(desk, `It works, and belongs to ${plain(who)}. It is for all of your projects.`);
+    },
+  },
   limits: {
     about: 'How much a task may use before it asks. Such as /limits steps 100, or cost 5',
     async run(desk, words) {
@@ -254,7 +282,7 @@ export const commands: Record<string, Command> = {
         const amount = given === 'none' ? null : Number(given);
         const fits =
           what === 'cost' ||
-          (what === 'steps' && Number.isInteger(amount) && amount! >= 1 && amount! <= 500);
+          (what === 'steps' && Number.isInteger(amount) && amount! >= 1 && amount! <= mostSteps);
         if (!fits) {
           throw new Problem(
             'Write such as /limits steps 100, with 1 to 500, or /limits cost 5, in dollars. /limits cost none takes that one away.',

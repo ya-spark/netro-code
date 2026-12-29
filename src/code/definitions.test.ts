@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { say, type Workshop, workshop } from '../testing/engine.js';
+import { Conversation } from './conversation.js';
 import { definitionsIn, named, outline } from './definitions.js';
 
 let shop: Workshop;
@@ -140,4 +141,25 @@ test('the assistant can use it', async () => {
     { 'a.ts': '1-3: class Store\n  2-2: get() {}' },
     { 'a.ts': '2-2: get() {}' },
   ]);
+});
+
+test('the assistant hears of a change that breaks the code, but not of an older mistake', async () => {
+  const project = await shop.project('app', {
+    'a.js': 'const a = 1;\nconst b = 2;\n',
+    'old.js': 'const = ;\nconst b = 2;\n',
+    'b.md': 'x\n',
+  });
+  const engine = await shop.start(project);
+  await engine.setMode('auto');
+  const change = async (path: string, text: string) => {
+    shop.does(['folder_read', { path }], ['folder_write', { path, text }]);
+    const chat = new Conversation(engine, () => {});
+    await chat.send('Go');
+    await chat.settled();
+    return shop.ai.requests.at(-1)!.messages.at(-1)!.content;
+  };
+  expect(await change('a.js', 'const a = 1;\\nconst b = 2;\n')).toContain('near line 1: const a');
+  expect(await change('a.js', 'const a = 3;\n')).not.toContain('near line');
+  expect(await change('old.js', 'const = ;\n')).not.toContain('near line');
+  expect(await change('b.md', 'const = ;\n')).not.toContain('near line');
 });

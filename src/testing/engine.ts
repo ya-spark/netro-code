@@ -15,8 +15,11 @@ export async function workshop() {
   const ai = await fakeOllama((request) => reply(request));
   const open = new Set<Engine>();
 
-  async function start(project: Project): Promise<Engine> {
-    const engine = await Engine.open(project);
+  async function start(
+    project: Project,
+    options?: Parameters<typeof Engine.open>[1],
+  ): Promise<Engine> {
+    const engine = await Engine.open(project, options);
     open.add(engine);
     await engine.set('ollama', { address: ai.address });
     await engine.useModel({ pluginId: 'ollama', model: 'fake' });

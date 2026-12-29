@@ -73,6 +73,50 @@ function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
       ],
     };
   }
+  if (action.name === 'code.open_pull_request') {
+    const { repository, from, branch, base, commits, left, title, body, draft, number } =
+      action.details as {
+        repository: string;
+        from?: string;
+        branch: string;
+        base: string;
+        commits: string[];
+        left: string[];
+        title?: string;
+        body?: string;
+        draft?: boolean;
+        number?: number;
+      };
+    return {
+      title:
+        number === undefined
+          ? `Push ${plain(branch)}, and open a ${draft ? 'draft ' : ''}pull request?`
+          : `Push ${plain(branch)} to pull request #${number}?`,
+      lines: [
+        ...(title === undefined ? [] : [{ text: plain(title) }, { text: '' }]),
+        ...(body
+          ? [
+              ...plain(body)
+                .split('\n')
+                .map((text) => ({ text })),
+              { text: '' },
+            ]
+          : []),
+        {
+          text: `On ${plain(repository)}${from === undefined ? '' : `, from ${plain(from)}`}, into ${plain(base)}. Everyone who can see it there sees this.`,
+          dim: true,
+        },
+        { text: 'With these commits:', dim: true },
+        ...commits.map((line) => ({ text: `  ${plain(line)}` })),
+        ...(left.length > 0
+          ? [
+              { text: 'These changes are not in a commit, and stay out of it:', dim: true },
+              ...left.map((path) => ({ text: `  ${plain(path)}` })),
+            ]
+          : []),
+      ],
+    };
+  }
   const lines = action.targets['secret']
     ? [{ text: 'This file usually holds passwords or keys. The AI model would read it.' }]
     : action.name === 'folders.folder_read' || action.name.startsWith('folders.')

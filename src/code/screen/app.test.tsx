@@ -2,8 +2,10 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { read, type Workshop, workshop } from '../../testing/engine.js';
+import { fakeGitHub } from '../../testing/github.js';
 import { keys, terminal } from '../../testing/terminal.js';
 import type { Engine } from '../engine.js';
+import { Setup } from '../setup.js';
 import { App } from './app.js';
 
 let shop: Workshop;
@@ -324,4 +326,32 @@ test('Auto mode works alone, lists what changed, and one part is put back', asyn
   await sees(screen, 'after 100 steps or $2.00');
   await type(screen, '/limits steps 0');
   await sees(screen, 'Problem: Write such as /limits steps 100');
+});
+
+test('a token for GitHub is tried, kept for all projects, never shown, and forgotten', async () => {
+  const hub = await fakeGitHub(() => ({ login: 'octo' }));
+  try {
+    const engine = await shop.start(await shop.project('app'), { github: hub.service });
+    const screen = show(engine);
+    const saved = async () => (await Setup.read(join(shop.root, 'home'))).keyOf('github');
+    await sees(screen, 'Ask mode');
+    await type(screen, '/github');
+    await sees(screen, 'Paste a token for GitHub');
+    await screen.press('worse', keys.enter);
+    await sees(screen, 'Problem: GitHub does not allow this');
+    expect(await saved()).toBeUndefined();
+    await type(screen, '/github');
+    await sees(screen, 'Paste a token for GitHub');
+    await screen.press('good', keys.enter);
+    await sees(screen, 'It works, and belongs to octo.');
+    expect(await saved()).toBe('good');
+    expect(screen.all()).not.toMatch(/worse|good/);
+    await type(screen, '/github');
+    await sees(screen, '2. Forget it');
+    await screen.press('2');
+    await sees(screen, 'Forgotten here.');
+    expect(await saved()).toBeUndefined();
+  } finally {
+    await hub.close();
+  }
 });

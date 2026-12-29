@@ -11,6 +11,7 @@ import type {
   Scope,
   Waiting,
 } from '@netro-runtime/contracts';
+import type { Service } from '@netro-gateway/core';
 import {
   getOption,
   NetroRuntime,
@@ -21,6 +22,7 @@ import {
 import { around } from './around.js';
 import { Commits } from './commit.js';
 import { chosenParts, type Edit, editOf } from './edits.js';
+import { GitHub, githubWords, withGitHub } from './github.js';
 import { gitWords, withGit } from './git-tools.js';
 import { lock } from './lock.js';
 import { aboutMode, asksEachTime, forbidden, goesAlone, type Mode } from './mode.js';
@@ -32,6 +34,7 @@ import { aboutReviewed, type Changed, changesOf, type Kept, putBack } from './re
 import { aboutProject, FolderRules } from './rules.js';
 import { codeId, searchWords, withSearch } from './search.js';
 import { Sandbox, siteOf } from './sandbox.js';
+import { homeOf, Setup } from './setup.js';
 import { databaseSteps, type Step, Steps } from './steps.js';
 
 // Its warnings are for programmers, and would appear in the middle of an answer.
@@ -52,11 +55,22 @@ export interface Limits {
   /** In dollars, or null for no limit. */
   cost: number | null;
 }
+/** What the runtime takes. */
+export const mostSteps = 500;
 const usualLimits: Limits = { steps: 50, cost: 2 };
 const framework = 'langgraph';
 
 const modeOption = 'code.mode';
 const sitesOption = 'code.sites';
+
+/** The token for GitHub, for every project, or the one that other programs use too. */
+async function tokenOf(project: Project): Promise<string | undefined> {
+  return (
+    process.env['GH_TOKEN'] ||
+    process.env['GITHUB_TOKEN'] ||
+    (await Setup.read(homeOf(project))).keyOf('github')
+  );
+}
 
 /** Something that a person has to say yes or no to. */
 export interface Ask extends Waiting {
@@ -89,6 +103,7 @@ export class Engine {
     /** What changed files, and how to go back. */
     readonly steps: Steps,
     readonly sandbox: Sandbox,
+    readonly github: GitHub,
     private readonly state: { mode: Mode },
     /** What the runtime calls the project. Its chats and memory belong to it. */
     private readonly projectId: Id,
@@ -96,7 +111,7 @@ export class Engine {
   ) {}
 
   /** Only for a project that the person trusts. */
-  static async open(project: Project): Promise<Engine> {
+  static async open(project: Project, options: { github?: Service } = {}): Promise<Engine> {
     const unlock = lock(project.data);
     let runtime: NetroRuntime | undefined;
     let steps: Steps | undefined;
@@ -107,6 +122,11 @@ export class Engine {
         (await getOption<string[]>(runtime!.db, runtime!.ownerScope().workspaceId, sitesOption)) ??
         [];
       const sandbox = new Sandbox(project, sites);
+      const github = new GitHub(project, {
+        token: () => tokenOf(project),
+        ...(options.github && { service: options.github }),
+      });
+      const commits = () => new Commits(project, steps!);
       const product: Product = {
         sandbox,
         steps: databaseSteps,
@@ -123,17 +143,15 @@ export class Engine {
           return parts.filter(Boolean).join('\n\n');
         },
         beside: (gateways) =>
-          withGit(
-            withSearch(gateways, project, () => runtime!.gate),
-            {
-              project,
-              runtime: () => runtime!,
-              steps: () => steps!,
-              commits: () => new Commits(project, steps!),
-            },
+          withGitHub(
+            withGit(
+              withSearch(gateways, project, () => runtime!.gate),
+              { project, runtime: () => runtime!, steps: () => steps!, commits },
+            ),
+            { runtime: () => runtime!, commits, hub: github },
           ),
         toolWords: (id, tool) =>
-          id === codeId ? { ...searchWords, ...gitWords }[tool] : undefined,
+          id === codeId ? { ...searchWords, ...gitWords, ...githubWords }[tool] : undefined,
         around: (gateways) =>
           around(gateways, {
             project,
@@ -159,7 +177,18 @@ export class Engine {
       if (!known) await setLimits(runtime, scope, usualLimits);
       const agentId = await agentIn(runtime, scope);
       await giveFolder(runtime, scope, agentId, project.root);
-      return new Engine(project, runtime, agentId, scope, steps, sandbox, state, projectId, unlock);
+      return new Engine(
+        project,
+        runtime,
+        agentId,
+        scope,
+        steps,
+        sandbox,
+        github,
+        state,
+        projectId,
+        unlock,
+      );
     } catch (error) {
       await runtime?.stop().catch(() => undefined);
       await runtime?.close();
@@ -170,6 +199,31 @@ export class Engine {
 
   get mode(): Mode {
     return this.state.mode;
+  }
+
+  /** The last thing that it said in a task. */
+  async answerOf(jobId: Id): Promise<string> {
+    const row = await this.runtime.db
+      .selectFrom('messages')
+      .select('text')
+      .where((is) => is.and({ jobId, from: 'agent' }))
+      .orderBy('seq', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return (row?.text ?? '').trim();
+  }
+
+  /** Why a task failed, for a person. The runtime knows nothing about what there is here. */
+  aboutFailed(why = 'Something went wrong.'): string {
+    return why.replace(
+      / Press Try again.*in Settings\.$/,
+      ' /limits changes how much a task may use.',
+    );
+  }
+
+  /** Only until this is closed. */
+  useMode(mode: Mode): void {
+    this.state.mode = mode;
   }
 
   /** Counts from the next action, also in the middle of a task. */
@@ -194,6 +248,7 @@ export class Engine {
     await holdAll(this.runtime, this.scope);
     await this.runtime.stop();
     await this.runtime.close();
+    await this.github.close();
     this.unlock();
   }
 

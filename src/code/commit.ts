@@ -69,7 +69,8 @@ export class Commits {
     });
   }
 
-  private async branch(): Promise<{ on: string | undefined; isMain: boolean }> {
+  /** What is checked out. */
+  async branch(): Promise<{ on: string | undefined; isMain: boolean }> {
     const on = await this.ask(['symbolic-ref', '--quiet', '--short', 'HEAD']);
     const main = await this.ask(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
     const mains = main ? [main.replace(/^origin\//, '')] : ['main', 'master', 'trunk'];

@@ -30,6 +30,8 @@ Netro Code knows the functions and classes of a project and where they are, so i
 - The grammars come from `@vscode/tree-sitter-wasm`, which VS Code uses too. They add 2 MB to the install file.
 - Whether it saves steps will show in the test set in C02, once there are results from before and after with the same model.
 
+- The same reader checks each change. If a file could be read as code before and cannot any more, the assistant hears it at once, with the line. Not in C and C++, where macros make good code look wrong.
+
 ## Not in this item
 
 Where something is used is still found with the text search. Search by meaning is under "Later" in the queue.
