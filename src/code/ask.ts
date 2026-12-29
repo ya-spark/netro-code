@@ -1,3 +1,4 @@
+import type { Id } from '@netro-runtime/contracts';
 import type { Engine } from './engine.js';
 import { Problem } from './problem.js';
 
@@ -6,8 +7,9 @@ export async function ask(
   engine: Engine,
   text: string,
   write: (text: string) => void,
+  chatId?: Id,
 ): Promise<void> {
-  const { id } = await engine.send(text);
+  const { id } = await engine.send(text, chatId);
   let last = '';
   let problem: string | undefined;
   for await (const event of await engine.watch(id)) {
@@ -17,5 +19,10 @@ export async function ask(
     if (event.type === 'text') write((last = event.text));
   }
   if (last !== '' && !last.endsWith('\n')) write('\n');
+  // Nobody is there to say yes.
+  if ((await engine.runtime.jobs.status(engine.scope, id)) === 'waiting') {
+    await engine.runtime.jobs.stop(engine.scope, id);
+    problem = 'It wanted to change something or run a command, which has to be asked first.';
+  }
   if (problem !== undefined) throw new Problem(problem);
 }

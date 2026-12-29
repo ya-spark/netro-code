@@ -18,7 +18,7 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 | [C02 Coding test set](docs/specs/C02-coding-test-set.md) | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
 | C03 Files and commands | Tools to read, search and change files and run commands. R10, and item 022 in `netro-platform` | netro-runtime | R07 | Done |
 | C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats. R11 | netro-runtime | R07 | Done |
-| [C05 Projects](docs/specs/C05-projects.md) | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime`, which is done | both | C01, R14 | Queued |
+| [C05 Projects](docs/specs/C05-projects.md) | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime`, which is done | both | C01, R14 | Done |
 | [C06 Terminal screen](docs/specs/C06-terminal-screen.md) | Chat, live steps, approvals and stop, in the terminal | netro-code | C01 | Queued |
 | [C07 Finding code](docs/specs/C07-finding-code.md) | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05, R12 | Queued |
 | [C08 Changes, review and undo](docs/specs/C08-changes-review-and-undo.md) | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Queued |

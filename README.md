@@ -11,10 +11,10 @@ You need Node.js 24 or newer.
 ```sh
 npm ci
 npm run build
-node bin/netro.js code --model ollama/qwen3.5:4b "what is 2 + 2?"
+node bin/netro.js code --trust --model ollama/qwen3.5:4b "what is 2 + 2?"
 ```
 
-The key of another AI model comes from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. Netro Code keeps its data in `.netro-code` in your home folder, or where `NETRO_CODE_HOME` says.
+The key of another AI model comes from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. Netro Code keeps its data in `.netro-code` in your home folder.
 
 ## Work on it
 

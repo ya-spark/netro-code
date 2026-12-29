@@ -1,17 +1,18 @@
-import { mkdir } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { isPluginError } from '@netro-runtime/contracts';
 import { ask } from './ask.js';
 import { Engine } from './engine.js';
 import { modelChoice, providers, suggested } from './models.js';
 import { Problem } from './problem.js';
+import { isTrusted, type Project, projectAt, trust } from './project.js';
 
 const help = `Netro Code works in your own code with you.
 
   netro code "a question"     Asks one question and prints the answer
 
+  --continue        Goes on in the last chat of this project
+  --trust           Says that you trust the folder you are in
   --model <model>   Such as claude/claude-sonnet-5-6 or ollama/qwen3.5:4b
   --help            Shows this
 
@@ -26,9 +27,16 @@ export async function code(words: string[]): Promise<number> {
       console.log(help);
       return 0;
     }
-    const engine = await open(values.model);
+    const project = await projectAt(process.cwd());
+    if (!(await isTrusted(project))) {
+      if (!values.trust && !(await isFine(project))) return 1;
+      await trust(project);
+    }
+    const engine = await open(project, values.model);
     try {
-      await ask(engine, positionals.join(' '), (text) => void process.stdout.write(text));
+      const [last] = values.continue ? await engine.chats() : [];
+      const write = (text: string) => void process.stdout.write(text);
+      await ask(engine, positionals.join(' '), write, last?.id);
     } finally {
       await engine.close();
     }
@@ -45,19 +53,40 @@ function read(words: string[]) {
     return parseArgs({
       args: words,
       allowPositionals: true,
-      options: { model: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
+      options: {
+        model: { type: 'string' },
+        continue: { type: 'boolean', short: 'c' },
+        trust: { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+      },
     });
   } catch (error) {
     throw new Problem(`${(error as Error).message}\n\n${help}`);
   }
 }
 
+/** Nothing in a folder is read before the person trusts it. */
+async function isFine({ root }: Project): Promise<boolean> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new Problem(
+      `Netro Code does not know ${root} yet. If you trust what is in it, add --trust.`,
+    );
+  }
+  const screen = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    console.log(`${root}\n
+Do you trust what is in this folder? Netro Code reads its files and sends parts of them to the AI
+model you chose. It asks before it changes a file or runs a command.\n`);
+    return /^y(es)?$/i.test((await screen.question('Type yes to go on: ')).trim());
+  } finally {
+    screen.close();
+  }
+}
+
 /** Until there is a first setup, the key and the model come from the environment. */
-async function open(given = process.env['NETRO_CODE_MODEL']): Promise<Engine> {
+async function open(project: Project, given = process.env['NETRO_CODE_MODEL']): Promise<Engine> {
   const chosen = given ? modelChoice(given) : undefined;
-  const folder = process.env['NETRO_CODE_HOME'] || join(homedir(), '.netro-code');
-  await mkdir(folder, { recursive: true, mode: 0o700 });
-  const engine = await Engine.open({ folder: join(folder, 'data') });
+  const engine = await Engine.open(project);
   try {
     let first: string | undefined;
     for (const { id, variable } of providers) {

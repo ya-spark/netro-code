@@ -66,6 +66,7 @@ The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN
 - Rules come from `AGENTS.md` in the repo, a file many coding tools already read. A team shares it through git.
 - Memory, chats and permissions stay on the user's computer, in the folder `.netro-code` in their home folder. Nothing private is written into the repo.
 - A new folder has to be trusted before anything in it is used. A repo's own files can make Netro Code stricter, but can never allow more. Otherwise a harmful repo could give itself permission.
+- Each project has its own database, so several can be open at once.
 - Netro Code keeps its data apart from Netro Assistant's at first, because two programs that run jobs from one database would both pick up the same job. If Netro Assistant is installed, setup offers to copy its AI keys. When NetroBot calls Netro Code, it passes on the task and gets back the steps, questions and result, so the two databases can stay apart. Showing every project in the Code section needs more, which is item C19.
 
 ### 2. Finding code
