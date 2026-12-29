@@ -5,6 +5,7 @@ import { modes } from '../mode.js';
 import { Problem } from '../problem.js';
 import { siteOf, usualSites } from '../sandbox.js';
 import { mostSteps } from '../engine.js';
+import { serverOf } from '../servers.js';
 import { homeOf, Setup, usableModels } from '../setup.js';
 import { type Changed, changesOf, type Kept, listOf } from '../review.js';
 import { dollars, files, plain } from '../words.js';
@@ -271,6 +272,54 @@ export const commands: Record<string, Command> = {
       const who = await engine.github.whose(key.trim());
       await setup.save({ keys: { github: key.trim() } });
       note(desk, `It works, and belongs to ${plain(who)}. It is for all of your projects.`);
+    },
+  },
+  servers: {
+    about: 'Tools from MCP servers. /servers add <name> <address or command> adds one',
+    async run(desk, words) {
+      const { servers, scope, agentId, project } = desk.chat.engine;
+      if (desk.chat.now.state !== 'idle')
+        return note(desk, 'Stop what it is doing first, with Esc.');
+      const [, given] = /^add\s+([^]+)$/.exec(words) ?? [];
+      if (given !== undefined) {
+        const server = serverOf(given);
+        const add = async (key?: string) => {
+          const tools = await servers.add(scope, agentId, server, key);
+          const list = tools.map((name) => `  ${plain(name)}`).join('\n');
+          note(
+            desk,
+            `${server.name} is added, for all of your projects. You are asked before each use of a tool. It has:\n${list}`,
+          );
+        };
+        try {
+          return await add();
+        } catch (error) {
+          if (!(error instanceof Problem) || !('url' in server)) throw error;
+          const key = await desk.askKey(
+            `${error.message} If it needs a key, paste it and press Enter. Esc goes back.`,
+          );
+          if (key === undefined) return;
+          return add(key.trim());
+        }
+      }
+      if (words !== '')
+        return note(desk, 'Write /servers, or /servers add <name> <address or command>.');
+      const { servers: all } = await Setup.read(homeOf(project));
+      if (all.length === 0)
+        return note(
+          desk,
+          'There are no servers. /servers add <name> <address or command> adds one, for all of your projects.',
+        );
+      const chosen = await desk.choose(
+        'The servers for all of your projects. Enter removes one, and Esc closes this.',
+        all.map((one) => ({
+          label: `${one.name}  (${plain('url' in one ? one.url : [one.command, ...one.args].join(' '))}, ${one.tools.length} tools)`,
+          value: one.name,
+        })),
+      );
+      if (chosen === undefined) return;
+      await servers.remove(scope, agentId, chosen);
+      note(desk, `${chosen} is removed.`);
     },
   },
   limits: {

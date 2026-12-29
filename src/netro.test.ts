@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { Setup } from './code/setup.js';
 import { fakeOllama } from './testing/fake-ollama.js';
+import { fakeGitHub } from './testing/github.js';
 
 // Or the one that was packed and installed, to see that it works too.
 const program =
@@ -167,6 +169,22 @@ test('a script hears that a limit was reached, and of words that are wrong', asy
     const { exit, error } = await netro(['code', ...words, 'Go'], more);
     expect(exit).toBe(1);
     expect(error).toContain(text);
+  }
+});
+
+test('it has the tools of a server that was added', async () => {
+  const hub = await fakeGitHub(() => 'x');
+  try {
+    const { url } = hub.service.server as { url: string };
+    await (
+      await Setup.read(home)
+    ).save({ servers: [{ name: 'docs', url, tools: [] }], keys: { 'server:docs': 'good' } });
+    const { exit } = await netro(['code', '--trust', '--model', 'ollama/fake', 'what is 2 + 2?']);
+    expect(exit).toBe(0);
+    const names = ai.requests[0]!.tools!.map((tool) => tool.function.name);
+    expect(names).toEqual(expect.arrayContaining(['folder_edit', 'issue_read']));
+  } finally {
+    await hub.close();
   }
 });
 

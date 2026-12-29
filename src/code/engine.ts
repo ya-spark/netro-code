@@ -34,6 +34,7 @@ import { aboutReviewed, type Changed, changesOf, type Kept, putBack } from './re
 import { aboutProject, FolderRules } from './rules.js';
 import { codeId, searchWords, withSearch } from './search.js';
 import { Sandbox, siteOf } from './sandbox.js';
+import { fromOthers, Servers } from './servers.js';
 import { homeOf, Setup } from './setup.js';
 import { databaseSteps, type Step, Steps } from './steps.js';
 
@@ -114,6 +115,7 @@ export class Engine {
     readonly steps: Steps,
     readonly sandbox: Sandbox,
     readonly github: GitHub,
+    readonly servers: Servers,
     private readonly state: State,
     /** What the runtime calls the project. Its chats and memory belong to it. */
     private readonly projectId: Id,
@@ -155,7 +157,7 @@ export class Engine {
         beside: (gateways) =>
           withGitHub(
             withGit(
-              withSearch(gateways, project, () => runtime!.gate),
+              withSearch(fromOthers(gateways), project, () => runtime!.gate),
               { project, runtime: () => runtime!, steps: () => steps!, commits },
             ),
             { runtime: () => runtime!, commits, hub: github },
@@ -187,6 +189,11 @@ export class Engine {
       if (!known) await setLimits(runtime, scope, usualLimits);
       const agentId = await agentIn(runtime, scope);
       await giveFolder(runtime, scope, agentId, project.root);
+      const servers = new Servers(
+        () => runtime!,
+        () => Setup.read(homeOf(project)),
+      );
+      await servers.connect(scope, agentId);
       return new Engine(
         project,
         runtime,
@@ -195,6 +202,7 @@ export class Engine {
         steps,
         sandbox,
         github,
+        servers,
         state,
         projectId,
         unlock,

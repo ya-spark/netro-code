@@ -95,8 +95,16 @@ export function around(gateways: Gateways, options: AroundOptions): Gateways {
 
   return {
     ...gateways,
-    toolsFor: async (scope) =>
-      (await gateways.toolsFor(scope)).filter(({ name }) => !unused.includes(name)),
+    toolsFor: async (scope) => {
+      const all = (await gateways.toolsFor(scope)).filter(({ name }) => !unused.includes(name));
+      // Our own come first in a call, so a server cannot take the name of one.
+      const own = (one: string) => all.find(({ name, untrusted }) => name === one && !untrusted);
+      return all.filter(
+        (tool, at) =>
+          tool === (own(tool.name) ?? tool) &&
+          (!tool.untrusted || all.findIndex(({ name }) => name === tool.name) === at),
+      );
+    },
     call: async (scope, call) => {
       if (unused.includes(call.tool)) {
         throw new PluginFailure('not_found', `There is no tool called "${call.tool}".`);
