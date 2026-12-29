@@ -7,7 +7,7 @@ Last updated: 29 December 2026. **Draft, to discuss with Yaseen.** Nothing is bu
 - It works on its own or in VS Code, with its own space: projects, codebase search, reviewable changes, a terminal, git, modes and safety limits.
 - The command line tool comes first. The VS Code extension and a Code section in the Netro app are built on it.
 - It uses the same engine, AI models and Netro Gateway as Netro Assistant and Netro Agents.
-- Netro Code works independently, and can also be called by the VS Code extension or by NetroBot.
+- Netro Code works independently, and can also be called by the VS Code extension or by NetroBot. After the command line tool, the VS Code extension comes first, then NetroBot.
 - The command is `netro code`. `netro` is one command for all of Netro, so other parts can be added to it later.
 - The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
 - `netrobot` has priority 1 and `netro-code` priority 2. `netro-gateway` grows alongside both.
@@ -150,9 +150,8 @@ The [queue](../QUEUE.md) splits these into items. Each gets a spec once the open
 Each has a suggestion, which is used until Yaseen decides.
 
 1. **Is Netro Code open source?** Suggested: keep it private while it is built, and open it under MIT at launch. Most tools it would be compared with [are open source](https://pinggy.io/amp/blog/best_open_source_cli_coding_agents), and people want to see the code of something that runs commands on their computer. Opening it cannot be taken back, so it can wait until launch. Anything put in `netrobot` is public straight away.
-2. **What comes first after the command line tool, VS Code or NetroBot?** Both use the same connection, so the second one is quicker to add. Suggested: VS Code, as developers can use it without NetroBot.
-3. **When does building start?** Suggested: once the first version of `netrobot` is finished, starting with the four changes to it above, as both products need them.
-4. **Which mode does it start in?** Suggested: Ask.
-5. **How much does Windows matter at first?** Suggested: Mac and Linux get all of Auto mode first, and Windows asks before commands until its sandbox is ready.
+2. **When does building start?** Suggested: once the first version of `netrobot` is finished, starting with the four changes to it above, as both products need them.
+3. **Which mode does it start in?** Suggested: Ask.
+4. **How much does Windows matter at first?** Suggested: Mac and Linux get all of Auto mode first, and Windows asks before commands until its sandbox is ready.
 
 The name `netro` was free on npm on 29 December 2026. It has not been checked for trademarks.
