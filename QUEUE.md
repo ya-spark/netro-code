@@ -44,15 +44,15 @@ The same Netro Code, inside an editor.
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C17 Editor connection | The Agent Client Protocol, tested in Zed and a JetBrains editor | netro-code | C08, C09 | Queued |
+| C17 Connection for other programs | Lets editors and NetroBot start Netro Code and talk to it, over the Agent Client Protocol. Tested in Zed and a JetBrains editor | netro-code | C08, C09 | Queued |
 | C18 VS Code extension | Chat, approvals and reviewing changes in VS Code | netro-code | C17 | Queued |
 
 ## 4. With the rest of Netro
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C19 Shared data | Netro Assistant and Netro Code use the same keys, projects and gateway safely | both | C05 | Queued |
-| C20 Work from Netro Assistant | The assistant passes a coding task on and brings back the result | both | C13, C19 | Queued |
+| C19 Shared data | NetroBot and Netro Code use the same keys, projects and gateway safely | both | C05 | Queued |
+| C20 Work from Netro Assistant | NetroBot calls Netro Code with a task, shows its approvals and brings back the result | netrobot | C13, C17 | Queued |
 | C21 Code section in the app | Projects, chats and reviewing changes in the Netro app | both | C08, C19 | Queued |
 
 ## Later
