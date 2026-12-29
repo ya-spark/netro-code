@@ -66,11 +66,13 @@ function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
     const {
       message,
       files = [],
+      left = [],
       branch,
       on,
     } = action.details as {
       message: string;
       files?: string[];
+      left?: string[];
       branch?: string;
       on?: string;
     };
@@ -84,6 +86,12 @@ function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
           .map((text) => ({ text: `  ${text}` })),
         { text: 'With the changes of this chat in:', dim: true },
         ...files.map((file) => ({ text: `  ${plain(file)}` })),
+        ...(left.length > 0
+          ? [
+              { text: 'These changes stay out of it:', dim: true },
+              ...left.map((line) => ({ text: `  ${plain(line)}` })),
+            ]
+          : []),
       ],
     };
   }

@@ -1,4 +1,5 @@
 import type { Action } from '@netro-runtime/contracts';
+import { commitAction } from './git-tools.js';
 
 /** How freely Netro Code may work. The person chooses it, and nothing that it reads can. */
 export type Mode = 'ask' | 'plan';
@@ -22,10 +23,11 @@ export function aboutMode(mode: Mode): string {
 }
 
 /**
- * What a person is asked about every time, even if they said "always" before: a push that can throw
- * away the work of others.
+ * What a person is asked about every time, even if they said "always" before: a commit, and a push
+ * that can throw away the work of others.
  */
 export function asksEachTime({ name, details }: Action): boolean {
+  if (name === commitAction) return true;
   if (name !== 'folders.run_command') return false;
   const { command = '' } = details as { command?: string };
   return (

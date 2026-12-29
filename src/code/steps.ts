@@ -194,11 +194,11 @@ export class Steps {
       .reverse();
   }
 
-  async mark(ids: Id[], as: 'undone' | 'committed'): Promise<void> {
+  async mark(ids: Id[], as: 'undone' | 'committed' | 'not committed'): Promise<void> {
     if (ids.length === 0) return;
     await this.db
       .updateTable('codeSteps')
-      .set({ [as]: 1 })
+      .set(as === 'not committed' ? { committed: 0 } : { [as]: 1 })
       .where('id', 'in', ids)
       .execute();
   }

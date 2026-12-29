@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { type Gateways, type Json, PluginFailure } from '@netro-runtime/contracts';
 import type { NetroRuntime } from '@netro-runtime/core';
 import { changing, checkFits, leftOut, pathIn } from './edits.js';
+import { isCommit } from './git-tools.js';
 import type { Project } from './project.js';
 import type { FolderRules } from './rules.js';
 import type { Steps } from './steps.js';
@@ -36,6 +37,12 @@ export function around(gateways: Gateways, options: AroundOptions): Gateways {
 
     const { chatId = '' } = await runtime().projects.around(scope);
     if (!names) {
+      if (project.git && isCommit(String(given['command'] ?? ''))) {
+        throw new PluginFailure(
+          'not_allowed',
+          'Commit with the tool git_commit. It shows the user what goes in, and leaves their own changes alone.',
+        );
+      }
       const title = `Run ${String(given['command'] ?? '').trim()}`;
       return steps().around({ title, jobId, chatId }, undefined, () => gateways.call(scope, call));
     }
