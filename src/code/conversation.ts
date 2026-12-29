@@ -47,7 +47,19 @@ export class Conversation {
   constructor(
     readonly engine: Engine,
     private readonly changed: () => void,
+    /** What a terminal needs. A program that shows text in another way can leave it as it is. */
+    private readonly clean: (text: string) => string = plain,
   ) {}
+
+  /** Of the task that is done now, or the last one. */
+  get job(): Id | undefined {
+    return this.jobId;
+  }
+
+  /** A chat that is there already, and empty. */
+  begin(chatId: Id): void {
+    this.chatId = chatId;
+  }
 
   get id(): Id | undefined {
     return this.chatId;
@@ -74,14 +86,14 @@ export class Conversation {
     do {
       const page = await runtime.chats.messages(scope, chatId, after);
       for (const { from, text, jobId } of page.items) {
-        if (from === 'user') entries.push({ type: 'user', text: plain(text) });
+        if (from === 'user') entries.push({ type: 'user', text: this.clean(text) });
         else {
           const steps = (jobId !== undefined && trails[jobId]?.steps) || [];
           if (jobId !== undefined && steps.length > 0) this.last = { jobId, steps };
           const lines = linesOf(steps, this.engine.project.root);
           if (lines.length > 0 && jobId !== unfinished?.jobId)
             entries.push({ type: 'steps', lines });
-          entries.push({ type: 'answer', text: plain(text) });
+          entries.push({ type: 'answer', text: this.clean(text) });
         }
       }
       after = page.next;
@@ -100,7 +112,7 @@ export class Conversation {
   /** A new message, or another direction for what is being done. */
   async send(text: string): Promise<void> {
     const { runtime, scope } = this.engine;
-    this.add({ type: 'user', text: plain(text) });
+    this.add({ type: 'user', text: this.clean(text) });
     try {
       if (this.jobId !== undefined && this.now.state !== 'idle') {
         const status = await this.engine.status(this.jobId);
@@ -145,12 +157,14 @@ export class Conversation {
         if (event.type === 'trail') {
           const { steps } = event.trail;
           this.last = { jobId, steps };
-          this.set({ steps, text: plain(event.text) });
-        } else if (event.type === 'text') this.set({ text: this.now.text + plain(event.text) });
+          this.set({ steps, text: this.clean(event.text) });
+        } else if (event.type === 'text')
+          this.set({ text: this.now.text + this.clean(event.text) });
         else if (event.type === 'error') this.set({ why: event.message });
       }
       status = await this.engine.status(jobId);
-      if (status === 'waiting' && (await this.engine.answerAlone(jobId))) status = 'running';
+      if (status === 'waiting' && (await this.engine.answerAlone(jobId, this.chatId)))
+        status = 'running';
       if (status === 'running' || status === 'queued') {
         await new Promise((done) => setTimeout(done, 30));
       }
@@ -171,10 +185,10 @@ export class Conversation {
     this.shown += lines.length;
     if (lines.length > 0) this.entries.push({ type: 'steps', lines });
     if (status === 'done' || status === 'stopped') {
-      const text = status === 'done' ? plain(await this.engine.answerOf(jobId)) : '';
+      const text = status === 'done' ? this.clean(await this.engine.answerOf(jobId)) : '';
       if (text !== '') this.entries.push({ type: 'answer', text });
       if (status === 'stopped') this.entries.push({ type: 'note', text: 'Stopped.' });
-      if (this.engine.mode === 'auto') await this.addChanges(jobId);
+      if (this.engine.modeOf(this.chatId) === 'auto') await this.addChanges(jobId);
       this.set({ state: 'idle', steps: [], text: '', asks: [], cost, since: 0 });
       return;
     }
@@ -182,7 +196,7 @@ export class Conversation {
       failed: this.engine.aboutFailed(this.now.why),
       paused: (await this.engine.answerOf(jobId)) || 'This was not finished.',
     }[status as 'failed' | 'paused'];
-    this.set({ state: 'held', why: plain(why), text: '', asks: [], cost });
+    this.set({ state: 'held', why: this.clean(why), text: '', asks: [], cost });
   }
 
   /** In Auto mode nobody saw the changes before they were made. */
@@ -248,7 +262,7 @@ export class Conversation {
     for (const step of tools) {
       const result = await this.engine.result(last.jobId, step.id);
       const [line] = linesOf([step], this.engine.project.root);
-      const text = plain(resultText(result) || step.problem || 'It gave nothing back.');
+      const text = this.clean(resultText(result) || step.problem || 'It gave nothing back.');
       this.entries.push({ type: 'details', title: line!.text, text: shortened(text) });
     }
     this.changed();

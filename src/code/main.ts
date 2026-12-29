@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline/promises';
+import { Readable, Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { isPluginError } from '@netro-runtime/contracts';
 import { ask, exits, piped } from './ask.js';
@@ -21,6 +22,7 @@ const help = `Netro Code works in your own code with you.
   --continue        Goes on in the last chat of this project
   --trust           Says that you trust the folder you are in
   --model <model>   Such as claude/claude-sonnet-5-6 or ollama/qwen3.5:4b
+  --setup           Asks for an AI key or a model on this computer
   --help            Shows this
 
 In a script, or with --print, it does one task without the screen, prints the answer and ends.
@@ -35,6 +37,8 @@ In a script, or with --print, it does one task without the screen, prints the an
   -                 Takes more text from another program: git diff | netro code "Review this" -
 
 It ends with 0 if it is done, 1 if something went wrong, and 2 if it needs you.
+
+  --acp             Talks to an editor, such as Zed, over the Agent Client Protocol
 The first time, it asks for an AI key or a model on your own computer. It also finds a key in
 ${providers.flatMap(({ variable }) => variable ?? []).join(', ')}, and a model in NETRO_CODE_MODEL.
 
@@ -47,10 +51,11 @@ export async function code(words: string[]): Promise<number> {
   try {
     const { values, positionals } = read(words);
     const hasScreen = process.stdin.isTTY && process.stdout.isTTY && !values.print && !values.json;
-    if (values.help || (positionals.length === 0 && !hasScreen)) {
+    if (values.help || (positionals.length === 0 && !hasScreen && !values.acp)) {
       console.log(help);
       return 0;
     }
+    if (values.acp && !values.setup) return await serve();
     const project = await projectAt(process.cwd());
     if (!(await isTrusted(project))) {
       if (!values.trust && !(await isFine(project))) return 1;
@@ -73,7 +78,7 @@ export async function code(words: string[]): Promise<number> {
         const news = newsFor(engine);
         await show({
           engine,
-          needsSetup,
+          needsSetup: needsSetup || values.setup === true,
           news,
           ...(last && (values.continue || open) && { chatId: last.id }),
           ...(text !== '' && { first: text }),
@@ -125,6 +130,25 @@ export async function code(words: string[]): Promise<number> {
   }
 }
 
+/** Talks to an editor until that ends. */
+async function serve(): Promise<number> {
+  // What it says there has to be the protocol and nothing else.
+  console.log = console.info = console.error;
+  const { AcpServer } = await import('./acp.js');
+  const { ndJsonStream } = await import('@agentclientprotocol/sdk');
+  const { version } = await program();
+  const server = new AcpServer({ open: (project) => openWith(project), version });
+  const stream = ndJsonStream(
+    Writable.toWeb(process.stdout),
+    Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>,
+  );
+  const end = () => void server.close().finally(() => process.exit(0));
+  process.once('SIGINT', end).once('SIGTERM', end);
+  await server.serve(stream);
+  await closeSandbox();
+  return 0;
+}
+
 /** What is good to know at the start, when it is known. */
 async function newsFor(engine: Engine): Promise<string | undefined> {
   const [update, problem] = await Promise.all([
@@ -147,6 +171,8 @@ function read(words: string[]) {
         trust: { type: 'boolean' },
         print: { type: 'boolean', short: 'p' },
         json: { type: 'boolean' },
+        acp: { type: 'boolean' },
+        setup: { type: 'boolean' },
         mode: { type: 'string' },
         chat: { type: 'string' },
         'max-steps': { type: 'string' },

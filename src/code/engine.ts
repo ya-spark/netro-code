@@ -72,10 +72,20 @@ async function tokenOf(project: Project): Promise<string | undefined> {
   );
 }
 
+interface State {
+  mode: Mode;
+  /** For chats that have one of their own. */
+  ofChats: Map<Id, Mode>;
+}
+const modeIn = ({ mode, ofChats }: State, chatId: Id | undefined) =>
+  (chatId !== undefined && ofChats.get(chatId)) || mode;
+
 /** Something that a person has to say yes or no to. */
 export interface Ask extends Waiting {
   /** The change to a file that it would make. */
   edit?: Edit;
+  /** The step of the task that waits for it. */
+  stepId?: Id;
 }
 
 /** So that the agent does not go on as if its work was still there. */
@@ -104,7 +114,7 @@ export class Engine {
     readonly steps: Steps,
     readonly sandbox: Sandbox,
     readonly github: GitHub,
-    private readonly state: { mode: Mode },
+    private readonly state: State,
     /** What the runtime calls the project. Its chats and memory belong to it. */
     private readonly projectId: Id,
     private readonly unlock: () => void,
@@ -115,7 +125,7 @@ export class Engine {
     const unlock = lock(project.data);
     let runtime: NetroRuntime | undefined;
     let steps: Steps | undefined;
-    const state: { mode: Mode } = { mode: 'ask' };
+    const state: State = { mode: 'ask', ofChats: new Map() };
     try {
       const rules = new FolderRules(project);
       const sites = async () =>
@@ -130,13 +140,13 @@ export class Engine {
       const product: Product = {
         sandbox,
         steps: databaseSteps,
-        forbid: async ({ action }) => forbidden(state.mode, action),
+        forbid: async ({ action, chatId }) => forbidden(modeIn(state, chatId), action),
         profile: async (scope) => {
           const { chatId } = await runtime!.projects.around(scope);
           const all = await steps!.all();
           const parts = [
             await aboutProject(project),
-            aboutMode(state.mode),
+            aboutMode(modeIn(state, chatId)),
             aboutUndone(all, chatId),
             await aboutReviewed(steps!, all, chatId),
           ];
@@ -221,9 +231,22 @@ export class Engine {
     );
   }
 
-  /** Only until this is closed. */
-  useMode(mode: Mode): void {
-    this.state.mode = mode;
+  /** Only until this is closed, and only for one chat if there is one. */
+  useMode(mode: Mode, chatId?: Id): void {
+    if (chatId === undefined) this.state.mode = mode;
+    else this.state.ofChats.set(chatId, mode);
+  }
+
+  modeOf(chatId: Id | undefined): Mode {
+    return modeIn(this.state, chatId);
+  }
+
+  /** An empty chat, for a program that needs one before there is a message. */
+  async newChat(title: string): Promise<Id> {
+    const { chats, projects } = this.runtime;
+    const { id } = await chats.create(this.scope, { agentId: this.agentId, title });
+    await projects.take(this.scope, this.projectId, id);
+    return id;
   }
 
   /** Counts from the next action, also in the middle of a task. */
@@ -244,7 +267,13 @@ export class Engine {
   }
 
   /** What is being worked on waits, and can go on after the next start. */
-  async close(): Promise<void> {
+  close(): Promise<void> {
+    this.closing ??= this.end();
+    return this.closing;
+  }
+  private closing: Promise<void> | undefined;
+
+  private async end(): Promise<void> {
     await holdAll(this.runtime, this.scope);
     await this.runtime.stop();
     await this.runtime.close();
@@ -283,7 +312,7 @@ export class Engine {
     const waiting = await this.runtime.rules.waiting(this.scope);
     const calls = await this.runtime.db
       .selectFrom('calls')
-      .select('approvalId')
+      .select(['approvalId', 'callId'])
       .where((is) => is.and({ jobId, state: 'waiting' }))
       .execute();
     const own = waiting.filter((one) => calls.some((call) => call.approvalId === one.approvalId));
@@ -292,7 +321,9 @@ export class Engine {
         const edit = await editOf(this.project, one.action);
         // For those, no "always" is offered.
         const suggested = asksEachTime(one.action) ? [] : one.suggested;
-        return { ...one, suggested, ...(edit && { edit }) };
+        const callId = calls.find((call) => call.approvalId === one.approvalId)?.callId;
+        const stepId = callId?.startsWith(`${jobId}/`) ? callId.slice(jobId.length + 1) : undefined;
+        return { ...one, suggested, ...(edit && { edit }), ...(stepId && { stepId }) };
       }),
     );
   }
@@ -301,12 +332,12 @@ export class Engine {
    * In Auto mode, says yes to what may be done without the person. Whether nothing waits for them
    * any more.
    */
-  async answerAlone(jobId: Id): Promise<boolean> {
+  async answerAlone(jobId: Id, chatId?: Id): Promise<boolean> {
     const asks = await this.waiting(jobId);
     let left = asks.length;
     for (const ask of asks) {
       // Looked at each time, because the person may change it at any moment.
-      if (this.mode !== 'auto' || !goesAlone(ask.action)) continue;
+      if (this.modeOf(chatId) !== 'auto' || !goesAlone(ask.action)) continue;
       await this.answer(ask, 'allow');
       left--;
     }

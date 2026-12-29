@@ -1,10 +1,11 @@
 import { Box, Text } from 'ink';
 import { useState } from 'react';
+import { partLines } from '../content.js';
 import { counted } from '../diff.js';
 import type { Changed, Kept } from '../review.js';
 import { plain } from '../words.js';
 import { Choice, type Option } from './choice.js';
-import { Lines, partLines, Parts } from './lines.js';
+import { Lines, Parts } from './lines.js';
 
 export type Reviewed = { file: Changed; kept: Kept }[];
 
