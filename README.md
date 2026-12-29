@@ -11,8 +11,11 @@ You need Node.js 24 or newer.
 ```sh
 npm ci
 npm run build
-node bin/netro.js code --trust --model ollama/qwen3.5:4b "what is 2 + 2?"
+cd <a project of yours>
+node <folder of netro-code>/bin/netro.js code --model ollama/qwen3.5:4b
 ```
+
+This opens a chat in the terminal. It asks before it changes a file or runs a command, `/plan` makes it only read, and `/undo` goes back. `/help` shows the rest.
 
 The key of another AI model comes from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. Netro Code keeps its data in `.netro-code` in your home folder.
 

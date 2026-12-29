@@ -18,10 +18,19 @@ You can have a conversation with Netro Code in the terminal, and see what it is 
 
 ## Done when
 
-- [ ] Stop ends the work before the next action.
-- [ ] A request that waits for a yes is still there after the terminal is closed and opened again.
-- [ ] It is readable in a window 80 characters wide, on a light and a dark background.
+- [x] Stop ends the work before the next action.
+- [x] A request that waits for a yes is still there after the terminal is closed and opened again.
+- [x] It is readable in a window 80 characters wide, on a light and a dark background.
 - [ ] It works in Windows Terminal, the Mac terminal and over SSH.
+
+## How it is built
+
+- `src/code/conversation.ts` holds one chat and what goes on in it, without knowing about a screen, so an editor can use it too. `src/code/screen/` draws it with Ink.
+- What is over is written once and scrolls away with the terminal. Only what goes on now is drawn again.
+- Enter sends. Alt and Enter, or `\` before Enter, starts a new line. Esc stops, Shift and Tab changes the mode, Ctrl and O opens the steps, Ctrl and C closes. `/help` shows the commands.
+- What you type when a question comes up is kept, and is not taken as an answer to it.
+- Signs in files and commands that would steer the terminal, or that nobody sees, are shown as codes.
+- Tried by hand in a Linux terminal, 80 characters wide. Windows Terminal, the Mac terminal and SSH still have to be tried.
 
 ## Not in this item
 

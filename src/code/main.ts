@@ -9,13 +9,15 @@ import { isTrusted, type Project, projectAt, trust } from './project.js';
 
 const help = `Netro Code works in your own code with you.
 
-  netro code "a question"     Asks one question and prints the answer
+  netro code                  Opens a chat in the project you are in
+  netro code "a request"      The same, and starts with this
 
   --continue        Goes on in the last chat of this project
   --trust           Says that you trust the folder you are in
   --model <model>   Such as claude/claude-sonnet-5-6 or ollama/qwen3.5:4b
   --help            Shows this
 
+Without a terminal, such as in a script, it prints the answer to a question and ends.
 Without --model, it uses the one in NETRO_CODE_MODEL, or one for the first key it finds in
 ${providers.flatMap(({ variable }) => variable ?? []).join(', ')}.`;
 
@@ -23,7 +25,8 @@ ${providers.flatMap(({ variable }) => variable ?? []).join(', ')}.`;
 export async function code(words: string[]): Promise<number> {
   try {
     const { values, positionals } = read(words);
-    if (values.help || positionals.length === 0) {
+    const hasScreen = process.stdin.isTTY && process.stdout.isTTY;
+    if (values.help || (positionals.length === 0 && !hasScreen)) {
       console.log(help);
       return 0;
     }
@@ -34,9 +37,21 @@ export async function code(words: string[]): Promise<number> {
     }
     const engine = await open(project, values.model);
     try {
-      const [last] = values.continue ? await engine.chats() : [];
+      const [last] = await engine.chats();
+      const text = positionals.join(' ');
+      if (hasScreen) {
+        // What was not finished is shown first.
+        const open = last && (await engine.unfinished(last.id)).length > 0;
+        const { show } = await import('./screen/show.js');
+        await show({
+          engine,
+          ...(last && (values.continue || open) && { chatId: last.id }),
+          ...(text !== '' && { first: text }),
+        });
+        return 0;
+      }
       const write = (text: string) => void process.stdout.write(text);
-      await ask(engine, positionals.join(' '), write, last?.id);
+      await ask(engine, text, write, values.continue ? last?.id : undefined);
     } finally {
       await engine.close();
     }

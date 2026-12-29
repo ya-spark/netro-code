@@ -17,10 +17,16 @@ You choose how much Netro Code may do.
 
 ## Done when
 
-- [ ] In Plan mode, a model told to change a file cannot, and neither can a command.
-- [ ] A rule for `npm test` does not allow `npm test && something-else`.
-- [ ] A rule in one project does not apply in another.
-- [ ] Text in a file that tells the assistant to switch modes changes nothing.
+- [x] In Plan mode, a model told to change a file cannot, and neither can a command.
+- [x] A rule for `npm test` does not allow `npm test && something-else`.
+- [x] A rule in one project does not apply in another.
+- [x] Text in a file that tells the assistant to switch modes changes nothing.
+
+## How it is built
+
+- `src/code/mode.ts` says what each mode allows. The runtime asks it right before each action, after any yes, so a yes from before the switch does not get past Plan mode.
+- `/plan`, `/ask` and `/go` change the mode, and so does Shift and Tab. `/go` also tells the assistant to start the work. Nothing the AI model does can change it.
+- `/rules` shows the rules of this project, and takes one back.
 
 ## Not in this item
 
