@@ -169,3 +169,35 @@ test('a script hears that a limit was reached, and of words that are wrong', asy
     expect(error).toContain(text);
   }
 });
+
+test('it talks to an editor, and writes nothing else there', async () => {
+  const lines = [
+    ['initialize', { protocolVersion: 1, clientCapabilities: {} }],
+    ['session/new', { cwd: work, mcpServers: [] }],
+  ].map(([method, params], id) => JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+  const more = { NETRO_CODE_MODEL: 'ollama/fake' };
+  const child = spawn(process.execPath, [program, 'code', '--acp'], {
+    env: { ...process.env, NETRO_CODE_HOME: home, OLLAMA_HOST: ai.address, ...more },
+  });
+  let out = '';
+  child.stdout.setEncoding('utf8').on('data', (text: string) => (out += text));
+  const ended = new Promise((done) => child.once('close', done));
+  child.stdin.write(`${lines.join('\n')}\n`);
+  const answers = () =>
+    out
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { id?: number; result?: object });
+  await expect
+    .poll(() => answers().filter(({ id }) => id === 1), { timeout: 20_000 })
+    .toHaveLength(1);
+  expect(answers()[0]!.result).toMatchObject({ protocolVersion: 1 });
+  expect(answers().find(({ id }) => id === 1)!.result).toMatchObject({
+    modes: { currentModeId: 'ask' },
+  });
+  child.stdin.end();
+  expect(await ended).toBe(0);
+  // The next one can open the same project.
+  const { exit } = await netro(['code', '--trust', 'what is 2 + 2?'], more);
+  expect(exit).toBe(0);
+});

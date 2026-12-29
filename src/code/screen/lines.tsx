@@ -1,21 +1,8 @@
 import { Box, Text, useInput, useWindowSize } from 'ink';
 import { useState } from 'react';
+import { partLines, type Shown } from '../content.js';
 import type { Part } from '../diff.js';
-import { plain } from '../words.js';
 import { Choice } from './choice.js';
-
-export interface Shown {
-  text: string;
-  color?: 'green' | 'red';
-  dim?: boolean;
-}
-
-const lineOf = (line: string): Shown =>
-  line.startsWith('+')
-    ? { text: line, color: 'green' }
-    : line.startsWith('-')
-      ? { text: line, color: 'red' }
-      : { text: line };
 
 /** Cut here and not by the screen, so that it is known how many rows there are. */
 const wrapped = (line: Shown, width: number): Shown[] =>
@@ -23,14 +10,6 @@ const wrapped = (line: Shown, width: number): Shown[] =>
     ...line,
     text: line.text.slice(at * width, (at + 1) * width),
   }));
-
-export const partLines = (part: Part, at: number, all: number): Shown[] => [
-  {
-    text: all > 1 ? `Part ${at + 1} of ${all}, line ${part.after}` : `Line ${part.after}`,
-    dim: true,
-  },
-  ...part.lines.flatMap((line) => plain(line).split('\n').map(lineOf)),
-];
 
 /** Rows that everything else on the screen takes. */
 const others = 16;

@@ -32,6 +32,18 @@ On Linux and Mac, commands run in a sandbox: they change files only in the proje
 
 **Remove it.** `npm uninstall --global netro`, and delete `.netro-code` in your home folder. Your projects stay as they are.
 
+## In an editor
+
+Editors that speak the [Agent Client Protocol](https://agentclientprotocol.com) can use it, such as Zed and the JetBrains editors. Set it up once with `netro code` in a terminal, and then add it. In Zed, that is in `settings.json`:
+
+```json
+{
+  "agent_servers": {
+    "Netro Code": { "type": "custom", "command": "netro", "args": ["code", "--acp"] }
+  }
+}
+```
+
 ## Work on it
 
 `npm run check` builds it, and runs the lint rules and tests. The tests use a pretend AI model, so they cost nothing.

@@ -44,8 +44,8 @@ The same Netro Code, inside an editor.
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C17 Connection for other programs | Lets editors and NetroBot start Netro Code and talk to it, over the Agent Client Protocol. Tested in Zed and a JetBrains editor | netro-code | C08, C09 | In progress |
-| C18 VS Code extension | Chat, approvals and reviewing changes in VS Code | netro-code | C17 | Queued |
+| C17 Connection for other programs | Lets editors and NetroBot start Netro Code and talk to it, over the Agent Client Protocol. Tested in Zed and a JetBrains editor | netro-code | C08, C09 | Done |
+| C18 VS Code extension | Chat, approvals and reviewing changes in VS Code | netro-code | C17 | In progress |
 
 ## 4. With the rest of Netro
 
