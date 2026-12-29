@@ -1,6 +1,6 @@
 # Netro Code plan
 
-Last updated: 29 December 2026. **Draft, to discuss with Yaseen.** Nothing is built yet.
+Last updated: 29 December 2026. Nothing is built yet.
 
 ## Agreed
 
@@ -11,9 +11,13 @@ Last updated: 29 December 2026. **Draft, to discuss with Yaseen.** Nothing is bu
 - The command is `netro code`. `netro` is one command for all of Netro, so other parts can be added to it later.
 - The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
 - The runtime has a repo of its own, [`netro-runtime`](https://github.com/ya-spark/netro-runtime). Netro Assistant, Netro Agents and Netro Code share it. It is only planned so far, and the code is still in `netrobot`.
+- Netro Code is private and proprietary. Code that only coding needs stays in this repo, and never goes into `netrobot`, which is public.
+- Building starts after `netrobot` uses the runtime from its own repo, which is step 2 of the [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md#order-of-work). The runtime's changes for coding come next, and then Netro Code.
+- It starts in Ask mode, which asks before each change and command.
+- It works on Windows from the start. In Auto mode there, it still asks before commands that no rule allows, until the Windows sandbox is reliable.
 - `netrobot` has priority 1 and `netro-code` priority 2. `netro-gateway` grows alongside both.
 
-Everything below is a proposal.
+The rest of this page is how we suggest doing it. Each part is confirmed when its item is built.
 
 ## How it fits together
 
@@ -144,15 +148,12 @@ LangGraph's own ready-made coding helper, `deepagents`, is not used. It brings i
 | 3. Editors | Do the same inside VS Code and other editors |
 | 4. With the rest of Netro | Use it in the Netro app, and have Netro Assistant pass it work |
 
-The [queue](../QUEUE.md) splits these into items. Each gets a spec once the open choices below are settled.
+The [queue](../QUEUE.md) splits these into items. The items of the first version have specs in [docs/specs](specs). The later ones get theirs when their step is next.
 
 ## Still open
 
-Each has a suggestion, which is used until Yaseen decides.
+None of these holds up the first version.
 
-1. **Is Netro Code open source?** Suggested: keep it private while it is built, and open it under MIT at launch. Most tools it would be compared with [are open source](https://pinggy.io/amp/blog/best_open_source_cli_coding_agents), and people want to see the code of something that runs commands on their computer. Opening it cannot be taken back, so it can wait until launch. Anything put in `netrobot` is public straight away, and so is the runtime once its repo is opened.
-2. **When does building start?** Suggested: once `netrobot` uses the runtime from its own repo, which is step 2 of the [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md#order-of-work). The four changes above come first, as both products need them.
-3. **Which mode does it start in?** Suggested: Ask.
-4. **How much does Windows matter at first?** Suggested: Mac and Linux get all of Auto mode first, and Windows asks before commands until its sandbox is ready.
-
-The name `netro` was free on npm on 29 December 2026. It has not been checked for trademarks.
+- **Is it free or paid?** Yaseen decides before launch. It needs a licence for its users either way, checked by a lawyer.
+- **How much of the code can users see?** A program installed from npm contains its built JavaScript, which people can read. If that matters, it has to be packed another way. Decide in [C11](specs/C11-install-and-first-run.md).
+- **Is the name free to use?** `netro` was free on npm on 29 December 2026. It has not been checked for trademarks.
