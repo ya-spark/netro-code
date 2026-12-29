@@ -1,0 +1,4 @@
+{
+  "kind": "add",
+  "request": "When a user sets only mail.port in their settings, mail.host is lost, because their mail settings take the place of all of ours. Keep our defaults for what they did not set, however deep it is. Lists should still be taken as a whole. The defaults themselves must never change."
+}

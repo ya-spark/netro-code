@@ -1,0 +1,4 @@
+{
+  "kind": "add",
+  "request": "Add a --json flag to the report command. With it, it prints the totals as one JSON object, such as {\"food\":12.5,\"travel\":3}, and nothing else. Without it, nothing changes. Mention it in the README."
+}

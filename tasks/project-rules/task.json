@@ -1,0 +1,4 @@
+{
+  "kind": "add",
+  "request": "Add a function that says how many days are left until a date. Both dates are given as text such as \"2026-03-01\". A date that has passed gives 0."
+}

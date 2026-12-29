@@ -1,0 +1,4 @@
+{
+  "kind": "add",
+  "request": "The list of members gets too long. Let listMembers take a page (the first is 1) and a size (20 if it is not given), and give back { members, page, pages }. With no members there is still one page, which is empty. Change the place that uses it too."
+}

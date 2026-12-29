@@ -1,0 +1,1 @@
+{ "name": "countdown", "type": "module", "scripts": { "test": "node --test" } }

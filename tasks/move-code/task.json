@@ -1,0 +1,4 @@
+{
+  "kind": "change",
+  "request": "src/app.js has become too large. Move everything about passwords into src/passwords.js, and use it from there. src/app.js should no longer export those functions. Nothing else changes."
+}

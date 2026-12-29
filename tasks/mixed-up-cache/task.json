@@ -1,0 +1,4 @@
+{
+  "kind": "fix",
+  "request": "After somebody opens the price list in euros, others who want dollars sometimes see the prices in euros. Find the cause and fix it, but keep the cache."
+}

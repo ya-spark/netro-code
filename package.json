@@ -23,6 +23,7 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "tasks": "npm run --silent build && node dist/tasks/main.js",
     "check": "npm run build && npm run lint && npm test"
   },
   "dependencies": {

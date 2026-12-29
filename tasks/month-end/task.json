@@ -1,0 +1,4 @@
+{
+  "kind": "fix",
+  "request": "A subscription that starts on January 31 is renewed on March 3 instead of on the last day of February. Fix this for every month that is too short. Later renewals should go back to the 31st when the month has one."
+}

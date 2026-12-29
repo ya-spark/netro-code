@@ -17,6 +17,10 @@ We can measure how well Netro Code does, with any AI model.
 
 ## Done when
 
-- [ ] The same command runs with Claude and with a local model in Ollama.
-- [ ] A deliberately broken change fails its task.
+- [x] The same command runs with Claude and with a local model in Ollama.
+- [x] A deliberately broken change fails its task.
 - [ ] Each model that setup suggests has a published result.
+
+## How it is built
+
+[docs/TASKS.md](../TASKS.md) says how to run it and how to add a task. Runs with Claude, OpenAI and Gemini need a key, and cost money, so their results come once Yaseen gives one.

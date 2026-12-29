@@ -1,0 +1,5 @@
+{
+  "kind": "ask",
+  "request": "Where is a member turned away because their membership has run out? Tell me the file and the function.",
+  "answer": ["entrance[\\\\/]gate\\.js|\\bgate\\.js", "mayEnter"]
+}

@@ -1,0 +1,4 @@
+{
+  "kind": "add",
+  "request": "Add French. \"Welcome\" is \"Bienvenue\" and \"Goodbye\" is \"Au revoir\". I have no French text for the third one yet, so when a text is missing in a language, show the English one."
+}

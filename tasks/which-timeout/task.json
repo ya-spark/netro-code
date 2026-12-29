@@ -1,0 +1,5 @@
+{
+  "kind": "ask",
+  "request": "How many seconds does a download wait before it gives up, if nothing is set in the environment? Answer with the number of seconds.",
+  "answer": ["\\b(45|forty-five)\\b"]
+}
