@@ -18,6 +18,7 @@ export function plain(text: string): string {
 const doing: Record<string, [now: string, done: string, many: string]> = {
   search_code: ['Searching for', 'Searched for', 'Searched %n times'],
   find_files: ['Looking for', 'Looked for', 'Looked for files %n times'],
+  find_definitions: ['Looking up', 'Looked up', 'Looked up %n definitions'],
   folder_list: ['Listing', 'Listed', 'Listed %n folders'],
   folder_read: ['Reading', 'Read', 'Read %n files'],
   folder_write: ['Writing', 'Wrote', ''],
