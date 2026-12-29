@@ -1,16 +1,17 @@
 import type { Id } from '@netro-runtime/contracts';
-import { toFailure } from '@netro-runtime/contracts';
 import { Box, Static, Text, useApp, useInput, useWindowSize } from 'ink';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Conversation, type Entry } from '../conversation.js';
 import type { Engine } from '../engine.js';
-import { modelName } from '../models.js';
+import { type ModelChoice, modelName } from '../models.js';
 import { modes } from '../mode.js';
+import { messageOf } from '../problem.js';
 import { dollars, type Line, linesOf } from '../words.js';
 import { Approval, type Reply } from './approval.js';
 import { Choice, type Option } from './choice.js';
 import { type Desk, isCommand, runCommand } from './commands.js';
 import { type Draft, Input } from './input.js';
+import { SetupScreen } from './setup.js';
 
 export interface AppProps {
   engine: Engine;
@@ -18,6 +19,10 @@ export interface AppProps {
   chatId?: Id;
   /** The first message. */
   first?: string;
+  /** There is no AI model to use yet. */
+  needsSetup?: boolean;
+  /** Something to tell when it is known, such as about a new version. */
+  news?: Promise<string | undefined>;
 }
 
 interface Asking {
@@ -26,7 +31,7 @@ interface Asking {
   answer(value: unknown): void;
 }
 
-export function App({ engine, chatId, first }: AppProps) {
+export function App({ engine, chatId, first, needsSetup = false, news }: AppProps) {
   const { exit } = useApp();
   const { columns, rows } = useWindowSize();
   const [, draw] = useState(0);
@@ -37,6 +42,8 @@ export function App({ engine, chatId, first }: AppProps) {
   const chat = useRef<Conversation>(undefined);
   const draft = useRef<Draft>({ text: '', at: 0, keyAt: 0 });
   const [model, setModel] = useState('');
+  const [inSetup, setInSetup] = useState(needsSetup);
+  const waiting = useRef(needsSetup ? first : undefined);
   const [asking, setAsking] = useState<Asking>();
   const [instead, setInstead] = useState(false);
 
@@ -69,7 +76,7 @@ export function App({ engine, chatId, first }: AppProps) {
   }
 
   const problem = useCallback((error: unknown) => {
-    const message = toFailure(error).message;
+    const message = messageOf(error);
     chat.current!.add({ type: 'problem', text: message });
   }, []);
 
@@ -82,9 +89,12 @@ export function App({ engine, chatId, first }: AppProps) {
     const begin = async () => {
       await refresh();
       if (chatId !== undefined) await chat.current!.open(chatId);
-      if (first !== undefined) await chat.current!.send(first);
+      if (first !== undefined && !needsSetup) await chat.current!.send(first);
     };
     begin().catch(problem);
+    void news?.then((text) => {
+      if (text !== undefined) chat.current!.add({ type: 'note', text });
+    });
     // Only once.
   }, []);
 
@@ -103,12 +113,13 @@ export function App({ engine, chatId, first }: AppProps) {
       ),
     open,
     refresh,
+    setup: () => setInSetup(true),
     quit: () => exit(),
   });
 
   const { now } = chat.current;
   const { state } = now;
-  const typing = asking === undefined && (state !== 'asking' || instead);
+  const typing = !inSetup && asking === undefined && (state !== 'asking' || instead);
 
   const send = (text: string) => {
     setInstead(false);
@@ -133,11 +144,24 @@ export function App({ engine, chatId, first }: AppProps) {
       const next = engine.mode === 'ask' ? 'plan' : 'ask';
       return void engine.setMode(next).then(redraw, problem);
     }
-    if (key.escape && asking === undefined) {
+    if (key.escape && asking === undefined && !inSetup) {
       if (instead) return setInstead(false);
       if (state !== 'idle') chat.current!.stop().catch(problem);
     }
   });
+
+  const setupDone = (model: ModelChoice | undefined) => {
+    setInSetup(false);
+    refresh().catch(problem);
+    if (!model) return;
+    chat.current!.add({
+      type: 'note',
+      text: `It uses ${modelName(model)}. /model changes that for this project.`,
+    });
+    const text = waiting.current;
+    waiting.current = undefined;
+    if (text !== undefined) chat.current!.send(text).catch(problem);
+  };
 
   const cost = now.cost.total === 0 && now.cost.all ? '$0.00' : dollars(now.cost.total);
   return (
@@ -149,10 +173,11 @@ export function App({ engine, chatId, first }: AppProps) {
         {(state === 'working' || state === 'asking' || state === 'held') && (
           <Working chat={chat.current} rows={rows} columns={columns} />
         )}
+        {inSetup && <SetupScreen engine={engine} onDone={setupDone} />}
         {asking && (
           <Choice title={asking.title} options={asking.options} onChoose={asking.answer} />
         )}
-        {!asking && state === 'asking' && !instead && now.asks[0] && (
+        {!asking && !inSetup && state === 'asking' && !instead && now.asks[0] && (
           <Approval
             key={now.asks[0].approvalId}
             ask={now.asks[0]}
@@ -161,7 +186,7 @@ export function App({ engine, chatId, first }: AppProps) {
             onReply={reply}
           />
         )}
-        {!asking && state === 'held' && (
+        {!asking && !inSetup && state === 'held' && (
           <Held
             why={now.why ?? ''}
             onChoose={(go) => {

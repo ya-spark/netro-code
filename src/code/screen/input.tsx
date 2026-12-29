@@ -12,12 +12,14 @@ export interface Draft {
 export interface InputProps {
   draft: { current: Draft };
   isActive: boolean;
+  /** A key, which nobody else should see on the screen. */
+  isSecret?: boolean;
   hint: string;
   onSend(text: string): void;
 }
 
 /** One line to type in, that grows. Alt and Enter, or "\" before Enter, starts a new line. */
-export function Input({ draft: typed, isActive, hint, onSend }: InputProps) {
+export function Input({ draft: typed, isActive, isSecret = false, hint, onSend }: InputProps) {
   const sent = useRef<string[]>([]);
   const back = useRef(0);
   const [, draw] = useState(0);
@@ -38,7 +40,7 @@ export function Input({ draft: typed, isActive, hint, onSend }: InputProps) {
     const { text, at } = typed.current;
     if (text[at - 1] === '\\') return set(`${text.slice(0, at - 1)}\n${text.slice(at)}`, at);
     if (text.trim() === '') return;
-    sent.current.push(text);
+    if (!isSecret) sent.current.push(text);
     back.current = 0;
     set('');
     onSend(text.trim());
@@ -82,7 +84,8 @@ export function Input({ draft: typed, isActive, hint, onSend }: InputProps) {
     { isActive },
   );
 
-  const { text, at } = typed.current;
+  const { at } = typed.current;
+  const text = isSecret ? '*'.repeat(typed.current.text.length) : typed.current.text;
   return (
     <Box>
       <Text bold>{'> '}</Text>

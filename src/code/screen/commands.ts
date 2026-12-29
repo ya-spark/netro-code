@@ -5,6 +5,8 @@ import { modelChoice, modelName } from '../models.js';
 import { modes } from '../mode.js';
 import { Problem } from '../problem.js';
 import { textOf } from '../diff.js';
+import { siteOf, usualSites } from '../sandbox.js';
+import { usableModels } from '../setup.js';
 import type { Step } from '../steps.js';
 import { plain } from '../words.js';
 import type { Option } from './choice.js';
@@ -17,6 +19,8 @@ export interface Desk {
   /** Shows another chat, or a new one. */
   open(chatId?: Id): Promise<void>;
   refresh(): Promise<void>;
+  /** Asks for a key or a local model. */
+  setup(): void;
   quit(): void;
 }
 
@@ -188,16 +192,59 @@ export const commands: Record<string, Command> = {
     },
   },
   model: {
-    about: 'Uses another AI model, such as /model claude/claude-sonnet-5-6',
+    about: 'Uses another AI model in this project. /model alone shows the list',
     async run(desk, words) {
       const { engine } = desk.chat;
-      const now = await engine.model();
-      if (words === '') return note(desk, `It uses ${now ? modelName(now) : 'no model yet'}.`);
-      await engine.useModel(modelChoice(words));
-      note(desk, `It uses ${words} from now on.`);
+      let model = words === '' ? undefined : modelChoice(words);
+      if (!model) {
+        const all = await usableModels(engine);
+        if (all.length === 0) return note(desk, 'No model answers now. /setup adds a key.');
+        const now = await engine.model();
+        model = await desk.choose(
+          `It uses ${now ? modelName(now) : 'no model yet'}. Which one from now on?`,
+          all.map((one) => ({ label: plain(modelName(one)), value: one })),
+        );
+        if (!model) return;
+      }
+      await engine.useModel(model);
+      note(desk, `It uses ${modelName(model)} from now on.`);
       await desk.refresh();
     },
   },
+  sites: {
+    about: 'Sites that commands may reach. /sites add <site> allows one more',
+    async run(desk, words) {
+      const { engine } = desk.chat;
+      const sites = await engine.sites();
+      const [verb = '', site = ''] = words.split(/\s+/);
+      if (verb === 'add' && site !== '') {
+        await engine.setSites([...sites, site]);
+        return note(desk, `Commands in this project may reach ${siteOf(site)} from now on.`);
+      }
+      if (words !== '') return note(desk, 'Write /sites, or /sites add <site>.');
+      const problem = await engine.sandbox.problem();
+      if (problem) {
+        return note(
+          desk,
+          `${problem}\nWithout it, a command can reach every site, and you see each one first.`,
+        );
+      }
+      if (sites.length === 0) {
+        return note(
+          desk,
+          `Commands in the sandbox reach only the usual places for libraries, such as ${usualSites[0]}. /sites add <site> allows one more.`,
+        );
+      }
+      const chosen = await desk.choose(
+        'Commands may reach these, and the usual places for libraries. Enter takes one away, and Esc closes this.',
+        sites.map((one) => ({ label: one, value: one })),
+      );
+      if (chosen === undefined) return;
+      await engine.setSites(sites.filter((one) => one !== chosen));
+      note(desk, `Commands do not reach ${chosen} any more.`);
+    },
+  },
+  setup: { about: 'Adds a key, or a model on this computer', run: async (desk) => desk.setup() },
   help: {
     about: 'Shows this',
     async run(desk) {

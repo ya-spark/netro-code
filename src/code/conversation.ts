@@ -1,6 +1,6 @@
 import type { Id, JobStatus, Json, TrailStep } from '@netro-runtime/contracts';
-import { toFailure } from '@netro-runtime/contracts';
 import type { Ask, Engine } from './engine.js';
+import { messageOf } from './problem.js';
 import { type Line, linesOf, plain } from './words.js';
 
 /** Something that is over, and does not change any more. */
@@ -118,7 +118,7 @@ export class Conversation {
       this.follow(job.id);
     } catch (error) {
       this.set({ state: 'idle' });
-      this.add({ type: 'problem', text: toFailure(error).message });
+      this.add({ type: 'problem', text: messageOf(error) });
     }
   }
 
@@ -127,7 +127,7 @@ export class Conversation {
       .then(() => this.watch(jobId))
       .catch((error: unknown) => {
         this.set({ state: 'idle' });
-        this.add({ type: 'problem', text: toFailure(error).message });
+        this.add({ type: 'problem', text: messageOf(error) });
       });
   }
 

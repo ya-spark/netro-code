@@ -156,5 +156,5 @@ The [queue](../QUEUE.md) splits these into items. The items of the first version
 None of these holds up the first version.
 
 - **Is it free or paid?** Yaseen decides before launch. It needs a licence for its users either way, checked by a lawyer.
-- **How much of the code can users see?** A program installed from npm contains its built JavaScript, which people can read. If that matters, it has to be packed another way. Decide in [C11](specs/C11-install-and-first-run.md).
+- **How much of the code can users see?** A program installed from npm contains its built JavaScript, which people can read. If that matters, it has to be packed another way. Yaseen decides before it is published.
 - **Is the name free to use?** `netro` was free on npm on 29 December 2026. It has not been checked for trademarks.

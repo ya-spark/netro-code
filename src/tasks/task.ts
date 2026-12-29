@@ -3,10 +3,11 @@ import { cp, mkdtemp, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Id } from '@netro-runtime/contracts';
+import type { Id, TrailStep } from '@netro-runtime/contracts';
 import type { Ask, Engine } from '../code/engine.js';
 import { git } from '../code/git.js';
 import { type Project, projectAt, trust } from '../code/project.js';
+import { linesOf } from '../code/words.js';
 
 export const tasksFolder = fileURLToPath(new URL('../../tasks', import.meta.url));
 
@@ -31,6 +32,8 @@ export interface Result {
   steps: number;
   /** What was wrong. */
   why?: string;
+  /** What it did, a line for each step. Only if it was wrong. */
+  did?: string[];
 }
 
 export async function allTasks(): Promise<Task[]> {
@@ -97,14 +100,14 @@ export async function check(
   return run(root, ['--test', '--test-reporter=spec', 'check.test.js']);
 }
 
-/** Nobody looks at each command here, so only those that a test or a script of the task needs. */
+/** Without a sandbox, only the commands that a test or a script of the task needs. */
 export const isHarmless = (command: string) =>
   /^\s*(npm (run )?test|node( --test)?( [\w./*-]+)*)\s*$/.test(command) && !/\.\.\//.test(command);
 
 function mayDo({ action }: Ask): boolean {
   if (action.name !== 'folders.run_command') return action.name.startsWith('folders.');
-  const { command } = action.details as { command: string };
-  return isHarmless(command);
+  const { command, outside } = action.details as { command: string; outside: boolean };
+  return !outside || isHarmless(command);
 }
 
 /** Says what a person would say, until the task ends or the time is over. */
@@ -149,7 +152,7 @@ export async function perform(
     let problem: string | undefined;
     let answer = '';
     let cost: number | null = null;
-    let steps = 0;
+    let steps: TrailStep[] = [];
     try {
       const { id, chatId } = await engine.send(task.request);
       problem = await finish(engine, id, from + minutes * 60_000);
@@ -164,7 +167,7 @@ export async function perform(
       const found = await engine.cost(chatId);
       cost = found.all ? found.total : null;
       const trail = (await trails.inChat(engine.scope.workspaceId, chatId))[id];
-      steps = trail?.steps.filter(({ type }) => type === 'tool').length ?? 0;
+      steps = trail?.steps ?? [];
     } finally {
       await engine.close();
     }
@@ -175,8 +178,13 @@ export async function perform(
       right: why === undefined,
       cost,
       seconds,
-      steps,
-      ...(why !== undefined && { why: why.slice(0, 2000) }),
+      steps: steps.filter(({ type }) => type === 'tool').length,
+      ...(why !== undefined && {
+        why: why.slice(0, 4000),
+        did: linesOf(steps, place.project.root).map(
+          ({ state, text, problem }) => `${state}: ${text}${problem ? `: ${problem}` : ''}`,
+        ),
+      }),
     };
   } finally {
     await place.end();

@@ -2,10 +2,14 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { isPluginError } from '@netro-runtime/contracts';
 import { ask } from './ask.js';
+import type { Engine } from './engine.js';
 import { providers } from './models.js';
 import { openWith } from './open.js';
 import { Problem } from './problem.js';
-import { isTrusted, type Project, projectAt, trust } from './project.js';
+import { homeFolder, isTrusted, type Project, projectAt, trust } from './project.js';
+import { closeSandbox } from './sandbox.js';
+import { homeOf } from './setup.js';
+import { aboutUpdate, program } from './update.js';
 
 const help = `Netro Code works in your own code with you.
 
@@ -18,8 +22,12 @@ const help = `Netro Code works in your own code with you.
   --help            Shows this
 
 Without a terminal, such as in a script, it prints the answer to a question and ends.
-Without --model, it uses the one in NETRO_CODE_MODEL, or one for the first key it finds in
-${providers.flatMap(({ variable }) => variable ?? []).join(', ')}.`;
+The first time, it asks for an AI key or a model on your own computer. It also finds a key in
+${providers.flatMap(({ variable }) => variable ?? []).join(', ')}, and a model in NETRO_CODE_MODEL.
+
+What it keeps is in ${homeFolder()}, with a copy of files from before each change.
+To remove Netro Code: npm uninstall --global netro, and delete that folder. Your projects stay as
+they are.`;
 
 /** `netro code`. Gives back the exit code. */
 export async function code(words: string[]): Promise<number> {
@@ -35,7 +43,7 @@ export async function code(words: string[]): Promise<number> {
       if (!values.trust && !(await isFine(project))) return 1;
       await trust(project);
     }
-    const engine = await openWith(project, values.model, help);
+    const { engine, needsSetup } = await openWith(project, values.model);
     try {
       const [last] = await engine.chats();
       const text = positionals.join(' ');
@@ -43,17 +51,26 @@ export async function code(words: string[]): Promise<number> {
         // What was not finished is shown first.
         const open = last && (await engine.unfinished(last.id)).length > 0;
         const { show } = await import('./screen/show.js');
+        const news = newsFor(engine);
         await show({
           engine,
+          needsSetup,
+          news,
           ...(last && (values.continue || open) && { chatId: last.id }),
           ...(text !== '' && { first: text }),
         });
         return 0;
       }
+      if (needsSetup) {
+        throw new Problem(
+          `Netro Code needs an AI model. Run "netro code" in a terminal to set one up.\n\n${help}`,
+        );
+      }
       const write = (text: string) => void process.stdout.write(text);
       await ask(engine, text, write, values.continue ? last?.id : undefined);
     } finally {
       await engine.close();
+      await closeSandbox();
     }
     return 0;
   } catch (error) {
@@ -61,6 +78,17 @@ export async function code(words: string[]): Promise<number> {
     console.error(error.message);
     return 1;
   }
+}
+
+/** What is good to know at the start, when it is known. */
+async function newsFor(engine: Engine): Promise<string | undefined> {
+  const [update, problem] = await Promise.all([
+    aboutUpdate(homeOf(engine.project), await program()),
+    engine.sandbox.problem(),
+  ]);
+  const sandbox =
+    problem && `${problem}\nUntil then commands run without one, and you see each one first.`;
+  return [update, sandbox].filter(Boolean).join('\n') || undefined;
 }
 
 function read(words: string[]) {

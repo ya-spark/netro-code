@@ -12,13 +12,25 @@ export interface Provider {
   name: string;
   /** Where the key is, on a computer that has it for other programs too. */
   variable?: string;
+  /** Where a person makes a key. */
+  page?: string;
 }
 
 /** Whose models can be used. Ollama's are on the user's own computer, so they need no key. */
 export const providers: Provider[] = [
-  { id: 'claude', name: 'Claude', variable: 'ANTHROPIC_API_KEY' },
-  { id: 'openai', name: 'OpenAI', variable: 'OPENAI_API_KEY' },
-  { id: 'gemini', name: 'Gemini', variable: 'GEMINI_API_KEY' },
+  {
+    id: 'claude',
+    name: 'Claude',
+    variable: 'ANTHROPIC_API_KEY',
+    page: 'platform.claude.com/settings/keys',
+  },
+  {
+    id: 'openai',
+    name: 'OpenAI',
+    variable: 'OPENAI_API_KEY',
+    page: 'platform.openai.com/api-keys',
+  },
+  { id: 'gemini', name: 'Gemini', variable: 'GEMINI_API_KEY', page: 'aistudio.google.com/apikey' },
   { id: 'ollama', name: 'Ollama' },
 ];
 

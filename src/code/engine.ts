@@ -30,6 +30,7 @@ import { Problem } from './problem.js';
 import type { Project } from './project.js';
 import { aboutProject, FolderRules } from './rules.js';
 import { codeId, searchWords, withSearch } from './search.js';
+import { Sandbox, siteOf } from './sandbox.js';
 import { databaseSteps, type Step, Steps } from './steps.js';
 
 // Its warnings are for programmers, and would appear in the middle of an answer.
@@ -45,6 +46,7 @@ const instructions = [
 ].join('\n');
 
 const modeOption = 'code.mode';
+const sitesOption = 'code.sites';
 
 /** Something that a person has to say yes or no to. */
 export interface Ask extends Waiting {
@@ -74,6 +76,7 @@ export class Engine {
     readonly scope: Scope,
     /** What changed files, and how to go back. */
     readonly steps: Steps,
+    readonly sandbox: Sandbox,
     private readonly state: { mode: Mode },
     /** What the runtime calls the project. Its chats and memory belong to it. */
     private readonly projectId: Id,
@@ -88,7 +91,12 @@ export class Engine {
     const state: { mode: Mode } = { mode: 'ask' };
     try {
       const rules = new FolderRules(project);
+      const sites = async () =>
+        (await getOption<string[]>(runtime!.db, runtime!.ownerScope().workspaceId, sitesOption)) ??
+        [];
+      const sandbox = new Sandbox(project, sites);
       const product: Product = {
+        sandbox,
         steps: databaseSteps,
         forbid: async ({ action }) => forbidden(state.mode, action),
         profile: async (scope) => {
@@ -136,7 +144,7 @@ export class Engine {
       await runtime.learner.setLearning(scope, false);
       const agentId = await agentIn(runtime, scope);
       await giveFolder(runtime, scope, agentId, project.root);
-      return new Engine(project, runtime, agentId, scope, steps, state, projectId, unlock);
+      return new Engine(project, runtime, agentId, scope, steps, sandbox, state, projectId, unlock);
     } catch (error) {
       await runtime?.stop().catch(() => undefined);
       await runtime?.close();
@@ -153,6 +161,17 @@ export class Engine {
   async setMode(mode: Mode): Promise<void> {
     this.state.mode = mode;
     await setOption(this.runtime.db, this.scope.workspaceId, modeOption, mode);
+  }
+
+  /** The sites that commands in the sandbox may reach, beside the usual ones for libraries. */
+  async sites(): Promise<string[]> {
+    return (await getOption<string[]>(this.runtime.db, this.scope.workspaceId, sitesOption)) ?? [];
+  }
+
+  /** Counts from the next command. Only a person may change it. */
+  async setSites(sites: string[]): Promise<void> {
+    const wanted = [...new Set(sites.map(siteOf))].sort();
+    await setOption(this.runtime.db, this.scope.workspaceId, sitesOption, wanted);
   }
 
   /** What is being worked on waits, and can go on after the next start. */

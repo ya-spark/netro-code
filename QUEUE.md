@@ -24,7 +24,7 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 | [C08 Changes, review and undo](docs/specs/C08-changes-review-and-undo.md) | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Done |
 | [C09 Plan and Ask modes](docs/specs/C09-plan-and-ask-modes.md) | Modes that the runtime enforces, with rules for each project | netro-code | C03, C05, C06, R13 | Done |
 | [C10 Branches and commits](docs/specs/C10-branches-and-commits.md) | Git status, branches and commits, only when asked | netro-code | C08, C09 | Done |
-| [C11 Install and first run](docs/specs/C11-install-and-first-run.md) | One command to install, and a short setup for an AI model | netro-code | C06 | Queued |
+| [C11 Install and first run](docs/specs/C11-install-and-first-run.md) | One command to install, and a short setup for an AI model | netro-code | C06 | Done |
 
 ## 2. Everyday use
 
@@ -32,7 +32,7 @@ Developers can leave it to work on its own, use it on larger projects, and open 
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C12 Sandbox | Commands can write only to the project and reach only allowed sites | netro-code | C03, C05 | Queued |
+| [C12 Sandbox](docs/specs/C12-sandbox.md) | Commands can write only to the project and reach only allowed sites | netro-code | C03, C05 | Done |
 | C13 Auto mode | Works on its own, with limits on steps and cost, and a review at the end | netro-code | C04, C08, C09, C12 | Queued |
 | C14 Code index | Functions and classes, and where they are | netro-code | C02, C07 | Queued |
 | C15 Pull requests | Push and open a pull request on GitHub, through Netro Gateway | netro-code | C10 | Queued |

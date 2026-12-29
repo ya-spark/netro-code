@@ -49,7 +49,7 @@ function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
       lines: edit.parts.flatMap((part, at) => partLines(part, at, edit.parts.length)),
     };
   }
-  const { command, path, seconds } = action.details as Record<string, unknown>;
+  const { command, path, seconds, outside } = action.details as Record<string, unknown>;
   if (action.name === 'folders.run_command') {
     return {
       title: 'Run this command?',
@@ -58,7 +58,12 @@ function contentOf({ action, edit }: Ask): { title: string; lines: Shown[] } {
           .split('\n')
           .map((text) => ({ text: `  ${text}` })),
         { text: `In ${plain(String(path))}, for at most ${String(seconds)} seconds.`, dim: true },
-        { text: 'It runs as you, so it can also reach files outside of the project.', dim: true },
+        outside === false
+          ? { text: 'In the sandbox: it can change files only in the project.', dim: true }
+          : {
+              text: 'Outside the sandbox: it can do all that you can, also to other files.',
+              color: 'red' as const,
+            },
       ],
     };
   }

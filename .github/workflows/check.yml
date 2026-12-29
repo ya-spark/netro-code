@@ -24,9 +24,26 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # What the sandbox needs. Ubuntu does not let programs make one.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update --quiet
+          sudo apt-get install --yes --quiet bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          rule=/etc/apparmor.d/bwrap-userns-restrict
+          if [ -e "$rule" ]; then sudo apparmor_parser -R "$rule"; fi
       - run: npm run check
         # Shorter than the job's limit, so that the log of a check that hangs is kept.
         timeout-minutes: 10
+      # As a person gets it: one file, installed with npm.
+      - run: |
+          node scripts/pack.mjs packed
+          npm install --global ./packed/netro-0.1.0.tgz
+          netro code --help
+          export NETRO_PROGRAM="$(npm root --global)/netro/bin/netro.js"
+          npx vitest run src/netro.test.ts
+        shell: bash
+        timeout-minutes: 5
 
   libraries:
     if: github.event_name == 'pull_request'

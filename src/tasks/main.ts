@@ -2,6 +2,8 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openWith } from '../code/open.js';
+import type { Project } from '../code/project.js';
+import { closeSandbox } from '../code/sandbox.js';
 import { dollars } from '../code/words.js';
 import { allTasks, perform, type Result, tasksFolder } from './task.js';
 
@@ -83,8 +85,9 @@ async function main(): Promise<number> {
   }
   const wanted = all.filter(({ name }) => positionals.length === 0 || positionals.includes(name));
   const run: Run = { model, at: new Date().toISOString(), results: [] };
+  const open = async (project: Project) => (await openWith(project, model)).engine;
   for (const task of wanted) {
-    const result = await perform(task, (project) => openWith(project, model), minutes);
+    const result = await perform(task, open, minutes);
     run.results.push(result);
     const { right, seconds, steps, cost, why } = result;
     console.log(
@@ -103,3 +106,4 @@ async function main(): Promise<number> {
 }
 
 process.exitCode = await main();
+await closeSandbox();
