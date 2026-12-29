@@ -26,7 +26,7 @@ Commands that Netro Code runs can change only your project, and reach only allow
 
 - `src/code/sandbox.ts` uses [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime) 0.0.84. Nothing else knows about it, so it can be replaced.
 - The runtime asks for it through `product.sandbox`, and adds `outside` to the command tool. It is in the approval too.
-- On Linux it needs `bubblewrap` and `socat`. On Ubuntu 24.04 and later, a system setting may have to be changed. It tries one command at the start to see whether it works. A Mac needs nothing, but nobody has tried it there yet.
+- On Linux it needs `bubblewrap` and `socat`. Ubuntu 24.04 and later do not let programs make a sandbox, and 26.04 has a rule for `bubblewrap` too. Netro Code then shows the commands that allow it. It tries one command at the start to see whether it works. A Mac needs nothing, but nobody has tried it there yet.
 - On Windows there is none. Sandbox Runtime has one, but it is an early version that needs an administrator to install it.
 - Git's hooks and settings cannot be changed inside, because git would run them later, outside.
 - Files in the project that hold passwords, such as `.env`, can be read by a command, because tests often need them. That is why `github.com` is not among the usual sites.

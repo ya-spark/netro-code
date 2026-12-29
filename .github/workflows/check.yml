@@ -24,12 +24,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # What the sandbox needs. Ubuntu does not let every program make one by itself.
+      # What the sandbox needs. Ubuntu does not let programs make one.
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update --quiet
           sudo apt-get install --yes --quiet bubblewrap socat
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          rule=/etc/apparmor.d/bwrap-userns-restrict
+          if [ -e "$rule" ]; then sudo apparmor_parser -R "$rule"; fi
       - run: npm run check
         # Shorter than the job's limit, so that the log of a check that hangs is kept.
         timeout-minutes: 10

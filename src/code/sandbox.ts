@@ -56,12 +56,20 @@ async function start(): Promise<Manager | string> {
     if (problem === undefined) return manager;
     await manager.reset();
     const help = /uid map|userns|Operation not permitted|Permission denied/i.test(problem)
-      ? ' This system does not let programs make one. On Ubuntu: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0'
+      ? await helpFor()
       : '';
     return `The sandbox does not start: ${problem.trim().split('\n')[0]}.${help}`;
   } catch (error) {
     return `The sandbox does not start: ${(error as Error).message}`;
   }
+}
+
+/** Ubuntu keeps programs from making a sandbox, and newer ones have a rule for this one too. */
+async function helpFor(): Promise<string> {
+  const rule = '/etc/apparmor.d/bwrap-userns-restrict';
+  const lines = ['sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0'];
+  if (await stat(rule).catch(() => undefined)) lines.push(`sudo apparmor_parser -R ${rule}`);
+  return ` This system does not let programs make one. On Ubuntu this allows it until the next restart, for every program:\n${lines.map((line) => `  ${line}`).join('\n')}`;
 }
 
 const trial = (command: string) =>
