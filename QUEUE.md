@@ -1,0 +1,60 @@
+# Queue
+
+**Not being built yet.** The [plan](docs/PLAN.md) is a draft to discuss first.
+
+The work for Netro Code, in order. Take the first queued item whose needs are done. Specs are written once the [open choices](docs/PLAN.md#still-open) are settled.
+
+- **Repo** says where the code goes. Items in `netrobot` are public, and help Netro Assistant too.
+- **Numbers** start with C, so they never mix with the queue in `netro-platform`. They never change, so a new item gets the next free number.
+- **Status** is one of: Queued, In progress, In review, Done.
+
+## 1. First version
+
+A developer asks for a change in their repo from the terminal, reviews it, runs the tests, undoes it or commits it.
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| C01 Project skeleton | A `netro-code` command that starts the shared engine and answers a question | netro-code | None | Queued |
+| C02 Coding test set | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
+| C03 Files and commands | Tools to read, search and change files and run commands. Item 022 in `netro-platform` | netrobot | None | Queued |
+| C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats | netrobot | None | Queued |
+| C05 Projects | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project | both | C01 | Queued |
+| C06 Terminal screen | Chat, live steps, approvals and stop, in the terminal | netro-code | C01 | Queued |
+| C07 Finding code | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05 | Queued |
+| C08 Changes, review and undo | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Queued |
+| C09 Plan and Ask modes | Modes that the core enforces, with rules for each project | netro-code | C03, C05, C06 | Queued |
+| C10 Branches and commits | Git status, branches and commits, only when asked | netro-code | C08, C09 | Queued |
+| C11 Install and first run | One command to install, and a short setup for an AI model | netro-code | C06 | Queued |
+
+## 2. Everyday use
+
+Developers can leave it to work on its own, use it on larger projects, and open pull requests.
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| C12 Sandbox | Commands can write only to the project and reach only allowed sites | netro-code | C03, C05 | Queued |
+| C13 Auto mode | Works on its own, with limits on steps and cost, and a review at the end | netro-code | C04, C08, C09, C12 | Queued |
+| C14 Code index | Functions and classes, and where they are | netro-code | C02, C07 | Queued |
+| C15 Pull requests | Push and open a pull request on GitHub, through Netro Gateway | netro-code | C10 | Queued |
+| C16 Use in scripts | Give it a task and get the result, without the terminal screen | netro-code | C09 | Queued |
+
+## 3. Editors
+
+The same Netro Code, inside an editor.
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| C17 Editor connection | The Agent Client Protocol, tested in Zed and a JetBrains editor | netro-code | C08, C09 | Queued |
+| C18 VS Code extension | Chat, approvals and reviewing changes in VS Code | netro-code | C17 | Queued |
+
+## 4. With the rest of Netro
+
+| Item | What it adds | Repo | Needs | Status |
+| --- | --- | --- | --- | --- |
+| C19 Shared data | Netro Assistant and Netro Code use the same keys, projects and gateway safely | both | C05 | Queued |
+| C20 Work from Netro Assistant | The assistant passes a coding task on and brings back the result | both | C13, C19 | Queued |
+| C21 Code section in the app | Projects, chats and reviewing changes in the Netro app | both | C08, C19 | Queued |
+
+## Later
+
+Helper agents that work on parts of a task at once, several tasks at once in separate copies of the repo, search by meaning if the test set shows it helps, reviewing pull requests, GitLab and Bitbucket, and Netroflow as another framework.
