@@ -16,10 +16,11 @@ The `netro code` command starts the shared runtime and answers a question.
 
 ## Done when
 
-- [ ] `netro code "what is 2 + 2?"` prints an answer on Linux, Mac and Windows.
-- [ ] It works with NetroBot not installed.
-- [ ] `netro something-else` says plainly that there is no such part, and lists the ones there are.
-- [ ] No web server is started.
+- [x] `netro code "what is 2 + 2?"` prints an answer on Linux and Windows.
+- [ ] The same on a Mac. This is checked before the first release.
+- [x] It works with NetroBot not installed.
+- [x] `netro something-else` says plainly that there is no such part, and lists the ones there are.
+- [x] No web server is started.
 
 ## Not in this item
 

@@ -1,6 +1,6 @@
 # Netro Code plan
 
-Last updated: 29 December 2026. Nothing is built yet.
+Last updated: 29 December 2026. The first version is being built.
 
 ## Agreed
 
@@ -36,16 +36,16 @@ Netro Code is a program of its own, made of plugins on the shared runtime. A per
 
 The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md) says how the runtime came out of `netrobot`. It starts by itself, without NetroBot.
 
-| Part                                                       | Use it as it is?                                                                             |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| AI models: Claude, OpenAI, Gemini, Ollama                  | Yes                                                                                          |
-| Agent frameworks: LangGraph, Strands                       | Yes                                                                                          |
-| Permission gate, rules and approvals                       | Yes. It already has "change" and "run" as kinds of action, and allow or deny, once or always |
-| Encrypted keys, activity log, chats, costs and monthly cap | Yes                                                                                          |
-| Skills, and MCP tools through gateways                     | Yes                                                                                          |
-| Memory                                                     | Yes. A project has a memory of its own                                                       |
-| Plugin SDK and its test kits                               | Yes                                                                                          |
-| Web app                                                    | Not part of the runtime. It stays in `netrobot`, and the Code section uses it later          |
+| Part | Use it as it is? |
+| --- | --- |
+| AI models: Claude, OpenAI, Gemini, Ollama | Yes |
+| Agent frameworks: LangGraph, Strands | Yes |
+| Permission gate, rules and approvals | Yes. It already has "change" and "run" as kinds of action, and allow or deny, once or always |
+| Encrypted keys, activity log, chats, costs and monthly cap | Yes |
+| Skills, and MCP tools through gateways | Yes |
+| Memory | Yes. A project has a memory of its own |
+| Plugin SDK and its test kits | Yes |
+| Web app | Not part of the runtime. It stays in `netrobot`, and the Code section uses it later |
 
 **What the runtime added for coding.** Netro Assistant uses these too:
 
@@ -97,14 +97,14 @@ The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN
 
 ### 6. Modes and safety
 
-|                                   | Plan | Ask                           | Auto                                           |
-| --------------------------------- | ---- | ----------------------------- | ---------------------------------------------- |
-| Read and search                   | Yes  | Yes                           | Yes                                            |
-| Change files in the project       | No   | Asks                          | Yes                                            |
-| Run commands                      | No   | Asks, unless a rule allows it | Yes, in the sandbox                            |
-| Reach the internet from a command | No   | Asks                          | Only allowed sites, such as package registries |
-| Change files outside the project  | No   | Asks                          | Asks                                           |
-| Push, or open a pull request      | No   | Asks, unless a rule allows it | Asks, unless a rule allows it                  |
+| | Plan | Ask | Auto |
+| --- | --- | --- | --- |
+| Read and search | Yes | Yes | Yes |
+| Change files in the project | No | Asks | Yes |
+| Run commands | No | Asks, unless a rule allows it | Yes, in the sandbox |
+| Reach the internet from a command | No | Asks | Only allowed sites, such as package registries |
+| Change files outside the project | No | Asks | Asks |
+| Push, or open a pull request | No | Asks, unless a rule allows it | Asks, unless a rule allows it |
 
 - The runtime enforces the mode. It is not only an instruction to the AI model.
 - Commands run in a sandbox that can write only to the project and reach only allowed sites. We start with [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime), behind an interface of our own so it can be replaced. It is open source and works on Mac and Linux. It calls itself a beta, and its Windows support is alpha.
@@ -128,25 +128,25 @@ The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN
 
 TypeScript on Node.js 24, the same as `netrobot`. Versions and licences were checked on 29 December 2026.
 
-| Part                     | Technology                                          | Licence    |
-| ------------------------ | --------------------------------------------------- | ---------- |
-| Agent framework          | LangGraph 1.8 through its plugin in `netro-runtime` | MIT        |
-| Terminal screen          | Ink 8                                               | MIT        |
-| Text search              | ripgrep, through `@vscode/ripgrep`                  | MIT        |
-| Function and class index | `web-tree-sitter`                                   | MIT        |
-| Sandbox                  | `@anthropic-ai/sandbox-runtime` 0.0.84              | Apache 2.0 |
-| Editors                  | `@agentclientprotocol/sdk` 2.16                     | Apache 2.0 |
+| Part | Technology | Licence |
+| --- | --- | --- |
+| Agent framework | LangGraph 1.8 through its plugin in `netro-runtime` | MIT |
+| Terminal screen | Ink 8 | MIT |
+| Text search | ripgrep, through `@vscode/ripgrep` | MIT |
+| Function and class index | `web-tree-sitter` | MIT |
+| Sandbox | `@anthropic-ai/sandbox-runtime` 0.0.84 | Apache 2.0 |
+| Editors | `@agentclientprotocol/sdk` 2.16 | Apache 2.0 |
 
 LangGraph's own ready-made coding helper, `deepagents`, is not used. It brings its own file tools, which would go around our permission gate.
 
 ## Build order
 
-| Step                      | What users can do at the end                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------- |
-| 1. First version          | Ask for a change in their repo from the terminal, review it, run the tests, undo it and commit it |
-| 2. Everyday use           | Leave it to work on its own, handle larger projects, and open pull requests                       |
-| 3. Editors                | Do the same inside VS Code and other editors                                                      |
-| 4. With the rest of Netro | Use it in the Netro app, and have Netro Assistant pass it work                                    |
+| Step | What users can do at the end |
+| --- | --- |
+| 1. First version | Ask for a change in their repo from the terminal, review it, run the tests, undo it and commit it |
+| 2. Everyday use | Leave it to work on its own, handle larger projects, and open pull requests |
+| 3. Editors | Do the same inside VS Code and other editors |
+| 4. With the rest of Netro | Use it in the Netro app, and have Netro Assistant pass it work |
 
 The [queue](../QUEUE.md) splits these into items. The items of the first version have specs in [docs/specs](specs). The later ones get theirs when their step is next.
 
