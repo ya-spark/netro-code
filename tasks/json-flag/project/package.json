@@ -1,0 +1,1 @@
+{ "name": "spend", "type": "module", "bin": { "spend": "./bin/spend.js" } }

@@ -1,0 +1,4 @@
+{
+  "kind": "add",
+  "request": "Add a price rule for children: under 12 years, a ticket costs half, rounded down to whole cents. Do it in the same way as the other rules. Only the cheapest rule counts, as now."
+}

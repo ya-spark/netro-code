@@ -29,6 +29,7 @@ The runtime comes from [`netro-runtime`](https://github.com/ya-spark/netro-runti
 
 - [Vision](docs/VISION.md): what Netro Code is and who it is for
 - [Plan](docs/PLAN.md): how it is built, what it gets from the shared runtime, and what is still open
+- [Tasks](docs/TASKS.md): how to measure how well it does with an AI model
 - [Queue](QUEUE.md): the work, in order, with a spec for each item of the first version
 
 Copyright (c) 2026 Yaseen M. All rights reserved.

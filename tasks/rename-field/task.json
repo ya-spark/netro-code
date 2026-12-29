@@ -1,0 +1,4 @@
+{
+  "kind": "change",
+  "request": "Our orders have a field `qty`. Call it `quantity` everywhere, in the code and in the saved orders in data/."
+}

@@ -1,0 +1,4 @@
+{
+  "kind": "fix",
+  "request": "sendAll says that every letter was sent, even when the post server refuses some of them. Find out why and fix it. It should send the others anyway, and give back the ids of those that failed."
+}

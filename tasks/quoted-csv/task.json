@@ -1,0 +1,4 @@
+{
+  "kind": "fix",
+  "request": "Our import breaks on lines such as: 7,\"Bolt, long\",12 . The name comes out as two columns. Fix the CSV reading. Two quotes in a row inside of quotes mean one quote."
+}

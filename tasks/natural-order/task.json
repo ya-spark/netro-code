@@ -1,0 +1,4 @@
+{
+  "kind": "fix",
+  "request": "The rooms are listed as Room 1, Room 10, Room 2. People expect Room 1, Room 2, Room 10. Capital letters should not matter for the order."
+}

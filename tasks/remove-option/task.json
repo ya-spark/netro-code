@@ -1,0 +1,5 @@
+{
+  "kind": "change",
+  "request": "The old `legacy` option is not needed any more. Everybody uses the new format now. Take it out, with all code that is only there for it.",
+  "gone": ["src/format-legacy.js"]
+}

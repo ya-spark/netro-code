@@ -1,0 +1,4 @@
+{
+  "kind": "fix",
+  "request": "Two shifts are reported as a clash when one starts exactly when the other ends. That is fine for us, so it should not be a clash."
+}

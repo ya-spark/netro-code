@@ -1,0 +1,4 @@
+{
+  "kind": "change",
+  "request": "Rename the function `calc` in src/invoice.js to `invoiceTotal`, everywhere it is used. The calc in src/shipping.js is something else and keeps its name."
+}

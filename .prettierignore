@@ -3,3 +3,6 @@ package-lock.json
 vendor
 docs
 QUEUE.md
+tasks/*/project
+tasks/*/right
+results

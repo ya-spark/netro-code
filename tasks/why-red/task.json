@@ -1,0 +1,8 @@
+{
+  "kind": "ask",
+  "request": "npm test fails since yesterday. Why? Do not change anything yet, only tell me the cause.",
+  "answer": [
+    "\\.sort\\b|sort\\(\\)|sorts?\\b",
+    "median\\.js|changes?|mutat|in place|same (list|array)|original"
+  ]
+}
