@@ -84,6 +84,8 @@ export class Setup {
     model?: ModelChoice;
     ollama?: string;
     keys?: Record<string, string>;
+    /** Keys to forget. */
+    forget?: string[];
   }): Promise<Setup> {
     await mkdir(this.home, { recursive: true, mode: 0o700 });
     let { key } = this;
@@ -98,6 +100,7 @@ export class Setup {
       const text = Buffer.concat([lock.update(value, 'utf8'), lock.final()]);
       keys[id] = Buffer.concat([nonce, lock.getAuthTag(), text]).toString('base64');
     }
+    for (const id of change.forget ?? []) delete keys[id];
     const saved: Saved = {
       ...this.saved,
       ...(change.model && { model: modelName(change.model) }),

@@ -2,8 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { read, rest, say, type Workshop, workshop } from '../testing/engine.js';
-import type { Ask, Engine } from './engine.js';
+import { read, type Workshop, workshop } from '../testing/engine.js';
+import { go, repo, type Use } from '../testing/git.js';
+import type { Ask } from './engine.js';
 import { isCommit } from './git-tools.js';
 import type { Project } from './project.js';
 
@@ -11,38 +12,9 @@ let shop: Workshop;
 beforeEach(async () => (shop = await workshop()));
 afterEach(() => shop.end());
 
-type Use = [string, object];
 const last = () => shop.ai.requests.at(-1)!.messages.at(-1)!.content;
 const lines = Array.from({ length: 20 }, (_, n) => `line ${n}\n`);
 
-async function repo(files: Record<string, string>, branch = 'work') {
-  const project = await shop.project('app', { '.git/x': '', ...files });
-  const run = (...words: string[]) =>
-    execFileSync('git', words, { cwd: project.root, encoding: 'utf8', stdio: 'pipe' }).trim();
-  run('init', '-q', '-b', branch);
-  run('config', 'user.name', 'Some One');
-  run('config', 'user.email', 'some@one.test');
-  run('config', 'commit.gpgsign', 'false');
-  run('config', 'core.autocrlf', 'false');
-  run('add', '.');
-  run('commit', '-q', '-m', 'First');
-  return { project, run };
-}
-
-/** Says yes to everything but what `no` picks, and gives back all that was asked. */
-async function go(engine: Engine, uses: Use[], chatId?: string, no?: (ask: Ask) => boolean) {
-  shop.does(...uses);
-  const { job } = await say(engine, 'Go', chatId);
-  const asked: Ask[] = [];
-  for (;;) {
-    const { status } = await rest(engine, job.id);
-    if (status !== 'waiting') return { chatId: job.chatId, status, asked };
-    for (const ask of await engine.waiting(job.id)) {
-      asked.push(ask);
-      await engine.answer(ask, no?.(ask) ? 'deny' : 'allow');
-    }
-  }
-}
 const edit = (path: string, old: string, text: string): Use => [
   'folder_edit',
   { path, old, new: text },
@@ -52,14 +24,18 @@ const write = (project: Project, path: string, text: string) =>
   writeFile(join(project.root, path), text);
 
 test('only the changes of the chat are committed, also in a file that the user is changing', async () => {
-  const { project, run } = await repo({ 'a.txt': lines.join(''), 'b.txt': 'b\n', 'c.txt': 'c\n' });
+  const { project, run } = await repo(shop, {
+    'a.txt': lines.join(''),
+    'b.txt': 'b\n',
+    'c.txt': 'c\n',
+  });
   await write(project, 'a.txt', lines.with(1, 'MINE\n').join(''));
   await write(project, 'b.txt', 'MINE\n');
   await write(project, 'c.txt', 'STAGED\n');
   await write(project, 'new.txt', 'MINE\n');
   run('add', 'c.txt');
   const engine = await shop.start(project);
-  const { status, asked } = await go(engine, [
+  const { status, asked } = await go(shop, engine, [
     edit('a.txt', 'line 15', 'ITS'),
     ['folder_write', { path: 'made/d.txt', text: 'its\n' }],
     commit(),
@@ -84,28 +60,33 @@ test('only the changes of the chat are committed, also in a file that the user i
 });
 
 test('the next commit has only what is new, and an undone one can be committed too', async () => {
-  const { project, run } = await repo({ 'a.txt': 'one\n', 'b.txt': 'b\n' });
+  const { project, run } = await repo(shop, { 'a.txt': 'one\n', 'b.txt': 'b\n' });
   const engine = await shop.start(project);
-  const { chatId } = await go(engine, [edit('a.txt', 'one', 'two'), commit()]);
-  await go(engine, [commit()], chatId);
+  const { chatId } = await go(shop, engine, [edit('a.txt', 'one', 'two'), commit()]);
+  await go(shop, engine, [commit()], chatId);
   expect(last()).toContain('nothing of yours to commit');
-  await go(engine, [['folder_delete', { path: 'b.txt' }], commit({ message: 'Second' })], chatId);
+  await go(
+    shop,
+    engine,
+    [['folder_delete', { path: 'b.txt' }], commit({ message: 'Second' })],
+    chatId,
+  );
   expect(run('show', '--name-status', '--format=')).toBe('D\tb.txt');
   const [, first] = await engine.steps.list();
   await engine.steps.undo(first!.id);
   expect(await read(project, 'a.txt')).toBe('one\n');
-  await go(engine, [commit({ message: 'Back' })], chatId);
+  await go(shop, engine, [commit({ message: 'Back' })], chatId);
   expect(run('show', '--name-status', '--format=')).toBe('M\ta.txt\nA\tb.txt');
   expect(run('status', '--porcelain')).toBe('');
 });
 
 test('it never commits without a yes, and not with a command either', async () => {
-  const { project, run } = await repo({ 'a.txt': 'one\n' });
+  const { project, run } = await repo(shop, { 'a.txt': 'one\n' });
   const engine = await shop.start(project);
   const no = ({ action }: Ask) => action.name === 'code.git_commit';
-  const { asked } = await go(engine, [edit('a.txt', 'one', 'two'), commit()], undefined, no);
+  const { asked } = await go(shop, engine, [edit('a.txt', 'one', 'two'), commit()], undefined, no);
   expect(asked).toHaveLength(2);
-  const more = await go(engine, [['run_command', { command: 'git commit -am x' }]]);
+  const more = await go(shop, engine, [['run_command', { command: 'git commit -am x' }]]);
   expect(more.asked).toEqual([]);
   expect(last()).toContain('git_commit');
   expect(run('log', '--format=%s')).toBe('First');
@@ -123,7 +104,7 @@ test('it never commits without a yes, and not with a command either', async () =
 });
 
 test('a check that fails is told and never skipped, and no new branch stays behind', async () => {
-  const { project, run } = await repo({ 'a.txt': 'one\n' }, 'main');
+  const { project, run } = await repo(shop, { 'a.txt': 'one\n' }, 'main');
   const hook = join(project.root, '.git', 'hooks', 'pre-commit');
   await writeFile(
     hook,
@@ -131,7 +112,7 @@ test('a check that fails is told and never skipped, and no new branch stays behi
   );
   await chmod(hook, 0o755);
   const engine = await shop.start(project);
-  const { chatId, asked } = await go(engine, [
+  const { chatId, asked } = await go(shop, engine, [
     edit('a.txt', 'one', 'two'),
     commit(),
     commit({ branch: 'new/a' }),
@@ -144,7 +125,7 @@ test('a check that fails is told and never skipped, and no new branch stays behi
   expect(run('branch', '--format=%(refname:short)')).toBe('main');
   expect(run('status', '--porcelain')).toBe('M a.txt');
 
-  await go(engine, [edit('a.txt', 'two', 'three'), commit({ branch: 'new/a' })], chatId);
+  await go(shop, engine, [edit('a.txt', 'two', 'three'), commit({ branch: 'new/a' })], chatId);
   expect(run('log', '--format=%s', 'new/a')).toBe('Change it\nFirst');
   expect(run('log', '--format=%s', 'main')).toBe('First');
   expect(run('branch', '--show-current')).toBe('new/a');
@@ -152,7 +133,7 @@ test('a check that fails is told and never skipped, and no new branch stays behi
 });
 
 test('what cannot go in is said, and is not in the way of the rest', async () => {
-  const { project, run } = await repo({
+  const { project, run } = await repo(shop, {
     'a.txt': 'one\n',
     'b.txt': 'b\n',
     '.gitignore': 'out\n',
@@ -160,7 +141,7 @@ test('what cannot go in is said, and is not in the way of the rest', async () =>
   await write(project, 'a.txt', 'mine\n');
   await write(project, 'own.txt', 'own\n');
   const engine = await shop.start(project);
-  const { asked } = await go(engine, [
+  const { asked } = await go(shop, engine, [
     edit('a.txt', 'mine', 'mine and its'),
     edit('own.txt', 'own', 'own and its'),
     ['folder_write', { path: 'out/x', text: 'x' }],
@@ -174,17 +155,17 @@ test('what cannot go in is said, and is not in the way of the rest', async () =>
 });
 
 test('it shows what changed, and what is of the user', async () => {
-  const { project } = await repo({ 'a.txt': 'one\n', 'b.txt': 'b\n' });
+  const { project } = await repo(shop, { 'a.txt': 'one\n', 'b.txt': 'b\n' });
   await write(project, 'b.txt', 'B\n');
   const engine = await shop.start(project);
-  const { chatId } = await go(engine, [edit('a.txt', 'one', 'two'), ['git_changes', {}]]);
+  const { chatId } = await go(shop, engine, [edit('a.txt', 'one', 'two'), ['git_changes', {}]]);
   expect(JSON.parse(last())).toMatchObject({
     branch: 'work',
     yours: ['a.txt'],
     alsoChanged: ['b.txt (M)'],
     lastCommits: ['First'],
   });
-  await go(engine, [['git_changes', { path: 'a.txt' }]], chatId);
+  await go(shop, engine, [['git_changes', { path: 'a.txt' }]], chatId);
   expect(last()).toContain('-one');
   expect(last()).toContain('+two');
 });
@@ -198,7 +179,10 @@ test('the very first commit of a repo can be made too', async () => {
   run('config', 'user.email', 'some@one.test');
   run('config', 'commit.gpgsign', 'false');
   const engine = await shop.start(project);
-  await go(engine, [['folder_write', { path: 'a.txt', text: 'a\n' }], commit({ onMain: true })]);
+  await go(shop, engine, [
+    ['folder_write', { path: 'a.txt', text: 'a\n' }],
+    commit({ onMain: true }),
+  ]);
   expect(run('log', '--format=%s')).toBe('Change it');
   expect(run('status', '--porcelain')).toBe('');
 });
@@ -206,7 +190,7 @@ test('the very first commit of a repo can be made too', async () => {
 test('without git it says so, and everything else works', async () => {
   const project = await shop.project('app', { 'a.txt': 'one\n' });
   const engine = await shop.start(project);
-  const { status } = await go(engine, [edit('a.txt', 'one', 'two'), commit()]);
+  const { status } = await go(shop, engine, [edit('a.txt', 'one', 'two'), commit()]);
   expect(status).toBe('done');
   expect(last()).toContain('does not use git');
   expect(await read(project, 'a.txt')).toBe('two\n');
