@@ -1,0 +1,152 @@
+# Netro Code plan
+
+Last updated: 29 December 2026. **Draft, to discuss with Yaseen.** Nothing is built yet.
+
+## Agreed
+
+- It works on its own or in VS Code, with its own space: projects, codebase search, reviewable changes, a terminal, git, modes and safety limits.
+- The command line tool comes first. The VS Code extension and a Code section in the Netro app are built on it.
+- It uses the same engine, AI models and Netro Gateway as Netro Assistant and Netro Agents.
+- The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
+- `netrobot` has priority 1 and `netro-code` priority 2. `netro-gateway` grows alongside both.
+
+Everything below is a proposal.
+
+## How it fits together
+
+```mermaid
+flowchart TD
+    cli["Command line tool"] --> code
+    editor["VS Code and other editors"] --> code
+    app["Code section in the Netro app, later"] --> code
+    code["Netro Code: projects, search, changes and undo, commands, git, modes"] --> engine
+    engine["Engine from netrobot: agent framework, AI models, memory, permissions, costs"] --> gateway["Netro Gateway: GitHub and other services, over MCP"]
+```
+
+Netro Code is a set of plugins on the core in `netrobot`, with a command line program that starts them. That is what lets the Netro app show a Code section later without building it twice.
+
+## What it shares with `netrobot`
+
+Checked in the `netrobot` code on 29 December 2026. The core does not depend on the web server or the web app, so a command line program can start it by itself.
+
+| Part | Use it as it is? |
+| --- | --- |
+| AI models: Claude, OpenAI, Gemini, Ollama | Yes |
+| Runtimes: LangGraph, Strands | Yes, with the changes below |
+| Permission gate, rules and approvals | Yes. It already has "change" and "run" as kinds of action, and allow or deny, once or always |
+| Encrypted keys, activity log, chats, costs and monthly cap | Yes |
+| Skills, and MCP tools through gateways | Yes |
+| Memory | Mostly. It has a "project" layer in its data types, but no way yet to add a project's memory |
+| Plugin SDK and its test kits | Yes |
+| Web app | Not for the command line. The Code section uses it later |
+
+**What has to change in `netrobot` first.** These also make Netro Assistant better:
+
+1. **Long tasks.** A long chat is summarised before a job starts, but nothing is shortened while the job runs. A coding task reads many files and would fill what the model can read.
+2. **Prompt caching.** Our requests never ask Claude to cache what they repeat. Coding sends the same long text many times, so this matters for cost.
+3. **Text that must be exact.** Content marked as from outside is first rewritten by a separate reader, for safety. Code has to arrive word for word, so files in a trusted project skip the reader. The sandbox and the permission gate protect the user instead.
+4. **Files and commands.** Item 022 in the [platform queue](https://github.com/ya-spark/netro-platform/blob/main/QUEUE.md) is already planned for `netrobot`. We build it once, to suit both, and Netro Code adds what only coding needs.
+
+**How the code is shared.** `netro-code` includes `netrobot` as a git submodule at an exact version, as `netro-platform` does. Once the engine is stable, its packages can be published to npm instead. The engine never mentions Netro Code.
+
+## Decisions by area
+
+### 1. Projects
+
+- A project is a folder, usually a git repo. Running `netro-code` in it opens it.
+- Rules come from `AGENTS.md` in the repo, a file many coding tools already read. A team shares it through git.
+- Memory, chats and permissions stay on the user's computer, in the folder `.netro-code` in their home folder. Nothing private is written into the repo.
+- A new folder has to be trusted before anything in it is used. A repo's own files can make Netro Code stricter, but can never allow more. Otherwise a harmful repo could give itself permission.
+- Netro Code keeps its data apart from Netro Assistant's at first, because two programs that run jobs from one database would both pick up the same job. If Netro Assistant is installed, setup offers to copy its AI keys. The Code section in the app has to join the two.
+
+### 2. Finding code
+
+- First, fast text search with ripgrep, and search by file name. Claude Code, Codex CLI and OpenCode [work this way](https://www.vincentschmalbach.com/semantic-code-search-vs-grep-how-coding-agents-find-relevant-code-and-when-codebase-indexing-helps/), without a search index by meaning.
+- Next, a local index of the functions and classes in the project and where they are, made with Tree-sitter. It helps a model find its way with fewer steps, which matters most for local models.
+- Search by meaning only if our own tests show that it helps. It needs another AI model, and the index goes out of date as code changes.
+- Files that git ignores, and files that usually hold passwords such as `.env`, are left out unless the user asks for them.
+
+### 3. Changes, review and undo
+
+- In Ask mode, a change is shown as a diff and written to the file only after a yes. In Auto mode it is written at once, because the tests need it, and reviewed at the end.
+- The user accepts or rejects each file or each part of it. A rejected part is put back, and the assistant is told.
+- Before each step that changes something, Netro Code saves a copy of the project's files in its own data folder, not in the user's git history. Undo goes back to any of these, and also covers files changed by a command.
+- Undo cannot cover files that git ignores, or effects outside the project, such as a changed database. It says so.
+- If the user edited a file in the meantime, undo never overwrites that without asking.
+
+### 4. Commands
+
+- It runs commands and tests in the project, shows the output live, and can keep one running, such as a development server.
+- Long output is shortened for the AI model, and the user can still open all of it.
+- "Always" saves a rule for that exact command in that project.
+
+### 5. Git
+
+- It works on branches and commits with the user's own git. It never commits unless asked, and suggests a branch when on the main one.
+- Pushing always follows the permission rules. A forced push asks every time.
+- Pull requests go through Netro Gateway, with GitHub first. Until `netro-gateway` has code, the gateway in `netrobot` does this.
+
+### 6. Modes and safety
+
+| | Plan | Ask | Auto |
+| --- | --- | --- | --- |
+| Read and search | Yes | Yes | Yes |
+| Change files in the project | No | Asks | Yes |
+| Run commands | No | Asks, unless a rule allows it | Yes, in the sandbox |
+| Reach the internet from a command | No | Asks | Only allowed sites, such as package registries |
+| Change files outside the project | No | Asks | Asks |
+| Push, or open a pull request | No | Asks, unless a rule allows it | Asks, unless a rule allows it |
+
+- The core enforces the mode. It is not only an instruction to the AI model.
+- Commands run in a sandbox that can write only to the project and reach only allowed sites. We start with [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime), behind an interface of our own so it can be replaced. It is open source and works on Mac and Linux. It calls itself a beta, and its Windows support is alpha.
+- **Where the sandbox does not work, Auto mode still changes files but asks before each command** that no rule allows. This will often be the case on Windows at first.
+- Every task has a limit on steps and cost, and stops to ask when it reaches one.
+
+### 7. AI models
+
+- Any model that can use tools works. Setup suggests one for each provider.
+- Small local models make more mistakes on code. Changes use a simple find-and-replace format, which is easier for them, and a change that does not fit the file is refused, not guessed.
+- We keep a set of small coding tasks with a known right result, and run it with each suggested model. It decides what we recommend, and whether a change to Netro Code made it better.
+
+### 8. Editors and the app
+
+- The command line tool also speaks the [Agent Client Protocol](https://zed.dev/acp), an open standard for connecting coding agents to editors. Zed and JetBrains support it, so those editors come almost free.
+- VS Code supports it [only through an extension](https://zed.dev/acp/editor/vscode), so we write our own. It adds the review screen, and uses the same protocol underneath.
+- The Code section in the Netro app comes last, as it needs the projects of both programs joined.
+
+## Tech stack
+
+TypeScript on Node.js 24, the same as `netrobot`. Versions and licences were checked on 29 December 2026.
+
+| Part | Technology | Licence |
+| --- | --- | --- |
+| Agent framework | LangGraph 1.8 through the runtime plugin in `netrobot` | MIT |
+| Terminal screen | Ink 8 | MIT |
+| Text search | ripgrep, through `@vscode/ripgrep` | MIT |
+| Function and class index | `web-tree-sitter` | MIT |
+| Sandbox | `@anthropic-ai/sandbox-runtime` 0.0.84 | Apache 2.0 |
+| Editors | `@agentclientprotocol/sdk` 2.16 | Apache 2.0 |
+
+LangGraph's own ready-made coding helper, `deepagents`, is not used. It brings its own file tools, which would go around our permission gate.
+
+## Build order
+
+| Step | What users can do at the end |
+| --- | --- |
+| 1. First version | Ask for a change in their repo from the terminal, review it, run the tests, undo it and commit it |
+| 2. Everyday use | Leave it to work on its own, handle larger projects, and open pull requests |
+| 3. Editors | Do the same inside VS Code and other editors |
+| 4. With the rest of Netro | Use it in the Netro app, and have Netro Assistant pass it work |
+
+The [queue](../QUEUE.md) splits these into items. Each gets a spec once the open choices below are settled.
+
+## Still open
+
+Each has a suggestion, which is used until Yaseen decides.
+
+1. **Is Netro Code open source?** Suggested: keep it private while it is built, and open it under MIT at launch. Most tools it would be compared with [are open source](https://pinggy.io/amp/blog/best_open_source_cli_coding_agents), and people want to see the code of something that runs commands on their computer. Opening it cannot be taken back, so it can wait until launch. Anything put in `netrobot` is public straight away.
+2. **What is the reason to choose it?** Several free tools already do most of step 1, also with local models. Suggested: its link with the rest of Netro, which is one gateway, one set of permissions, and an assistant that can hand it work. If that is the reason, step 4 should come before step 3.
+3. **When does building start?** Suggested: once the first version of `netrobot` is finished, starting with the four changes to it above, as both products need them.
+4. **Which mode does it start in?** Suggested: Ask.
+5. **How much does Windows matter at first?** Suggested: Mac and Linux get all of Auto mode first, and Windows asks before commands until its sandbox is ready.
+6. **What is the command called?** Suggested: `netro-code`. The names `netro-code` and `netro` were both free on npm on 29 December 2026. Neither has been checked for trademarks.
