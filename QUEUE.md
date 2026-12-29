@@ -4,7 +4,7 @@
 
 The work for Netro Code, in order. Take the first queued item whose needs are done. Specs are written once the [open choices](docs/PLAN.md#still-open) are settled.
 
-- **Repo** says where the code goes. Items in `netrobot` are public, and help Netro Assistant too.
+- **Repo** says where the code goes. Items in `netro-runtime` help Netro Assistant too, and have a number starting with R in [its queue](https://github.com/ya-spark/netro-runtime/blob/main/QUEUE.md). "Both" means `netro-code` and the repo named in the item.
 - **Numbers** start with C, so they never mix with the queue in `netro-platform`. They never change, so a new item gets the next free number.
 - **Status** is one of: Queued, In progress, In review, Done.
 
@@ -14,15 +14,15 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C01 Project skeleton | The `netro` command with `code` as its first part, which starts the shared engine and answers a question | netro-code | None | Queued |
+| C01 Project skeleton | The `netro` command with `code` as its first part, which starts the shared runtime and answers a question | netro-code | R08 | Queued |
 | C02 Coding test set | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
-| C03 Files and commands | Tools to read, search and change files and run commands. Item 022 in `netro-platform` | netrobot | None | Queued |
-| C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats | netrobot | None | Queued |
-| C05 Projects | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project | both | C01 | Queued |
+| C03 Files and commands | Tools to read, search and change files and run commands. R10, and item 022 in `netro-platform` | netro-runtime | R09 | Queued |
+| C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats. R11 | netro-runtime | R09 | Queued |
+| C05 Projects | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime` | both | C01, R14 | Queued |
 | C06 Terminal screen | Chat, live steps, approvals and stop, in the terminal | netro-code | C01 | Queued |
-| C07 Finding code | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05 | Queued |
+| C07 Finding code | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05, R12 | Queued |
 | C08 Changes, review and undo | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Queued |
-| C09 Plan and Ask modes | Modes that the core enforces, with rules for each project | netro-code | C03, C05, C06 | Queued |
+| C09 Plan and Ask modes | Modes that the runtime enforces, with rules for each project | netro-code | C03, C05, C06, R13 | Queued |
 | C10 Branches and commits | Git status, branches and commits, only when asked | netro-code | C08, C09 | Queued |
 | C11 Install and first run | One command to install, and a short setup for an AI model | netro-code | C06 | Queued |
 
@@ -51,10 +51,10 @@ The same Netro Code, inside an editor.
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C19 Shared data | NetroBot and Netro Code use the same keys, projects and gateway safely | both | C05 | Queued |
+| C19 Shared data | NetroBot and Netro Code use the same keys, projects and gateway safely. With `netro-runtime` | both | C05 | Queued |
 | C20 Work from Netro Assistant | NetroBot calls Netro Code with a task, shows its approvals and brings back the result | netrobot | C13, C17 | Queued |
-| C21 Code section in the app | Projects, chats and reviewing changes in the Netro app | both | C08, C19 | Queued |
+| C21 Code section in the app | Projects, chats and reviewing changes in the Netro app. With `netrobot` | both | C08, C19 | Queued |
 
 ## Later
 
-Helper agents that work on parts of a task at once, several tasks at once in separate copies of the repo, search by meaning if the test set shows it helps, reviewing pull requests, GitLab and Bitbucket, and Netroflow as another framework.
+Helper agents that work on parts of a task at once, several tasks at once in separate copies of the repo, search by meaning if the test set shows it helps, reviewing pull requests, GitLab and Bitbucket, and Netroflow as another agent framework.

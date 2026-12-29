@@ -6,10 +6,11 @@ Last updated: 29 December 2026. **Draft, to discuss with Yaseen.** Nothing is bu
 
 - It works on its own or in VS Code, with its own space: projects, codebase search, reviewable changes, a terminal, git, modes and safety limits.
 - The command line tool comes first. The VS Code extension and a Code section in the Netro app are built on it.
-- It uses the same engine, AI models and Netro Gateway as Netro Assistant and Netro Agents.
+- It uses the same runtime, AI models and Netro Gateway as Netro Assistant and Netro Agents.
 - Netro Code works independently, and can also be called by the VS Code extension or by NetroBot. After the command line tool, the VS Code extension comes first, then NetroBot.
 - The command is `netro code`. `netro` is one command for all of Netro, so other parts can be added to it later.
 - The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
+- The runtime has a repo of its own, [`netro-runtime`](https://github.com/ya-spark/netro-runtime). Netro Assistant, Netro Agents and Netro Code share it. It is only planned so far, and the code is still in `netrobot`.
 - `netrobot` has priority 1 and `netro-code` priority 2. `netro-gateway` grows alongside both.
 
 Everything below is a proposal.
@@ -21,35 +22,35 @@ flowchart TD
     cli["Command line tool"] --> code
     editor["VS Code and other editors"] --> code
     app["Code section in the Netro app, later"] --> code
-    code["Netro Code: projects, search, changes and undo, commands, git, modes"] --> engine
-    engine["Engine from netrobot: agent framework, AI models, memory, permissions, costs"] --> gateway["Netro Gateway: GitHub and other services, over MCP"]
+    code["Netro Code: projects, search, changes and undo, commands, git, modes"] --> runtime
+    runtime["netro-runtime: agent framework, AI models, memory, permissions, costs"] --> gateway["Netro Gateway: GitHub and other services, over MCP"]
 ```
 
-Netro Code is a program of its own, made of plugins on the core in `netrobot`. A person can use it in the terminal, and another program can start it and talk to it. The VS Code extension and NetroBot both call it through the same connection, described in [Editors and the app](#8-editors-and-the-app), so neither needs its own copy of Netro Code.
+Netro Code is a program of its own, made of plugins on the shared runtime. A person can use it in the terminal, and another program can start it and talk to it. The VS Code extension and NetroBot both call it through the same connection, described in [Editors and the app](#8-editors-and-the-app), so neither needs its own copy of Netro Code.
 
-## What it shares with `netrobot`
+## What it gets from the runtime
 
-Checked in the `netrobot` code on 29 December 2026. The core does not depend on the web server or the web app, so a command line program can start it by itself.
+The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md) says what moves out of `netrobot` and when. This was checked in the `netrobot` code on 29 December 2026. The core does not depend on the web server or the web app. It does start NetroBot's own parts, such as the main assistant and schedules, so those are separated first.
 
 | Part | Use it as it is? |
 | --- | --- |
 | AI models: Claude, OpenAI, Gemini, Ollama | Yes |
-| Runtimes: LangGraph, Strands | Yes, with the changes below |
+| Agent frameworks: LangGraph, Strands | Yes, with the changes below |
 | Permission gate, rules and approvals | Yes. It already has "change" and "run" as kinds of action, and allow or deny, once or always |
 | Encrypted keys, activity log, chats, costs and monthly cap | Yes |
 | Skills, and MCP tools through gateways | Yes |
 | Memory | Mostly. It has a "project" layer in its data types, but no way yet to add a project's memory |
 | Plugin SDK and its test kits | Yes |
-| Web app | Not for the command line. The Code section uses it later |
+| Web app | Not part of the runtime. It stays in `netrobot`, and the Code section uses it later |
 
-**What has to change in `netrobot` first.** These also make Netro Assistant better:
+**What the runtime needs first.** These also make Netro Assistant better, and are built in `netro-runtime` once the code is there:
 
 1. **Long tasks.** A long chat is summarised before a job starts, but nothing is shortened while the job runs. A coding task reads many files and would fill what the model can read.
 2. **Prompt caching.** Our requests never ask Claude to cache what they repeat. Coding sends the same long text many times, so this matters for cost.
 3. **Text that must be exact.** Content marked as from outside is first rewritten by a separate reader, for safety. Code has to arrive word for word, so files in a trusted project skip the reader. The sandbox and the permission gate protect the user instead.
-4. **Files and commands.** Item 022 in the [platform queue](https://github.com/ya-spark/netro-platform/blob/main/QUEUE.md) is already planned for `netrobot`. We build it once, to suit both, and Netro Code adds what only coding needs.
+4. **Files and commands.** Item 022 in the [platform queue](https://github.com/ya-spark/netro-platform/blob/main/QUEUE.md) is already planned. We build it once, to suit both, and Netro Code adds what only coding needs.
 
-**How the code is shared.** `netro-code` includes `netrobot` as a git submodule at an exact version, as `netro-platform` does. Once the engine is stable, its packages can be published to npm instead. The engine never mentions Netro Code.
+**How the code is shared.** The runtime is published as npm packages, and `netro-code` uses them at an exact version. It does not include `netrobot`. The runtime never mentions Netro Code.
 
 **The `netro` command.** It only finds the part that was asked for, such as `code`, and starts it. Netro Code brings it first, because nothing else uses it yet. The `netrobot` command stays as it is for now.
 
@@ -88,7 +89,7 @@ Checked in the `netrobot` code on 29 December 2026. The core does not depend on 
 
 - It works on branches and commits with the user's own git. It never commits unless asked, and suggests a branch when on the main one.
 - Pushing always follows the permission rules. A forced push asks every time.
-- Pull requests go through Netro Gateway, with GitHub first. Until `netro-gateway` has code, the gateway in `netrobot` does this.
+- Pull requests go through Netro Gateway, with GitHub first. Until `netro-gateway` has code, the one in the runtime does this.
 
 ### 6. Modes and safety
 
@@ -101,7 +102,7 @@ Checked in the `netrobot` code on 29 December 2026. The core does not depend on 
 | Change files outside the project | No | Asks | Asks |
 | Push, or open a pull request | No | Asks, unless a rule allows it | Asks, unless a rule allows it |
 
-- The core enforces the mode. It is not only an instruction to the AI model.
+- The runtime enforces the mode. It is not only an instruction to the AI model.
 - Commands run in a sandbox that can write only to the project and reach only allowed sites. We start with [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime), behind an interface of our own so it can be replaced. It is open source and works on Mac and Linux. It calls itself a beta, and its Windows support is alpha.
 - **Where the sandbox does not work, Auto mode still changes files but asks before each command** that no rule allows. This will often be the case on Windows at first.
 - Every task has a limit on steps and cost, and stops to ask when it reaches one.
@@ -125,7 +126,7 @@ TypeScript on Node.js 24, the same as `netrobot`. Versions and licences were che
 
 | Part | Technology | Licence |
 | --- | --- | --- |
-| Agent framework | LangGraph 1.8 through the runtime plugin in `netrobot` | MIT |
+| Agent framework | LangGraph 1.8 through its plugin in `netro-runtime` | MIT |
 | Terminal screen | Ink 8 | MIT |
 | Text search | ripgrep, through `@vscode/ripgrep` | MIT |
 | Function and class index | `web-tree-sitter` | MIT |
@@ -149,8 +150,8 @@ The [queue](../QUEUE.md) splits these into items. Each gets a spec once the open
 
 Each has a suggestion, which is used until Yaseen decides.
 
-1. **Is Netro Code open source?** Suggested: keep it private while it is built, and open it under MIT at launch. Most tools it would be compared with [are open source](https://pinggy.io/amp/blog/best_open_source_cli_coding_agents), and people want to see the code of something that runs commands on their computer. Opening it cannot be taken back, so it can wait until launch. Anything put in `netrobot` is public straight away.
-2. **When does building start?** Suggested: once the first version of `netrobot` is finished, starting with the four changes to it above, as both products need them.
+1. **Is Netro Code open source?** Suggested: keep it private while it is built, and open it under MIT at launch. Most tools it would be compared with [are open source](https://pinggy.io/amp/blog/best_open_source_cli_coding_agents), and people want to see the code of something that runs commands on their computer. Opening it cannot be taken back, so it can wait until launch. Anything put in `netrobot` is public straight away, and so is the runtime once its repo is opened.
+2. **When does building start?** Suggested: once `netrobot` uses the runtime from its own repo, which is step 2 of the [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN.md#order-of-work). The four changes above come first, as both products need them.
 3. **Which mode does it start in?** Suggested: Ask.
 4. **How much does Windows matter at first?** Suggested: Mac and Linux get all of Auto mode first, and Windows asks before commands until its sandbox is ready.
 
