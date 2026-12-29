@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { type Gateways, type Json, PluginFailure } from '@netro-runtime/contracts';
 import type { NetroRuntime } from '@netro-runtime/core';
+import { textOf } from './diff.js';
 import { changing, checkFits, leftOut, pathIn } from './edits.js';
 import { isCommit } from './git-tools.js';
 import type { Project } from './project.js';
@@ -18,6 +19,22 @@ export interface AroundOptions {
   rules: FolderRules;
   runtime: () => NetroRuntime;
   steps: () => Steps;
+}
+
+/** Small models often get a sign wrong, and hear it here before they go on. */
+async function newMistake(
+  path: string,
+  before: Buffer | undefined,
+  now: Buffer | undefined,
+): Promise<string | undefined> {
+  const [was, is] = [before && textOf(before), now && textOf(now)];
+  if (is === undefined) return undefined;
+  const { mistakeIn } = await import('./definitions.js');
+  const line = await mistakeIn(path, is);
+  // One that was there already, or that this does not know, is no news.
+  if (line === undefined || (was !== undefined && (await mistakeIn(path, was)) !== undefined))
+    return undefined;
+  return `The change was made, but the file cannot be read as code any more, near line ${line}: ${is.split('\n')[line - 1]!.trim().slice(0, 200)}. Look at it, and put it right.`;
 }
 
 /**
@@ -60,9 +77,13 @@ export function around(gateways: Gateways, options: AroundOptions): Gateways {
       const { copies } = steps();
       const read = async () => copies.read((await copies.state(paths[0]!)) ?? null);
       const before = await read();
-      const result = await gateways.call(scope, call);
-      if (tool !== 'folder_edit' && tool !== 'folder_write') return result;
-      const left = leftOut(tool, given, before, await read());
+      const made = await gateways.call(scope, call);
+      if (tool !== 'folder_edit' && tool !== 'folder_write') return made;
+      const now = await read();
+      const wrong = await newMistake(paths[0]!, before, now);
+      const result =
+        wrong === undefined ? made : { ...(made as { [key: string]: Json }), check: wrong };
+      const left = leftOut(tool, given, before, now);
       if (left === undefined) return result;
       return {
         ...(result as { [key: string]: Json }),

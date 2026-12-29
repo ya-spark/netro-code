@@ -36,7 +36,7 @@ Developers can leave it to work on its own, use it on larger projects, and open 
 | C13 Auto mode | Works on its own, with limits on steps and cost, and a review at the end | netro-code | C04, C08, C09, C12 | Done |
 | C14 Code index | Functions and classes, and where they are | netro-code | C02, C07 | Done |
 | C15 Pull requests | Push and open a pull request on GitHub, through Netro Gateway | netro-code | C10 | Done |
-| C16 Use in scripts | Give it a task and get the result, without the terminal screen | netro-code | C09 | In progress |
+| C16 Use in scripts | Give it a task and get the result, without the terminal screen | netro-code | C09 | Done |
 
 ## 3. Editors
 
@@ -44,7 +44,7 @@ The same Netro Code, inside an editor.
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C17 Connection for other programs | Lets editors and NetroBot start Netro Code and talk to it, over the Agent Client Protocol. Tested in Zed and a JetBrains editor | netro-code | C08, C09 | Queued |
+| C17 Connection for other programs | Lets editors and NetroBot start Netro Code and talk to it, over the Agent Client Protocol. Tested in Zed and a JetBrains editor | netro-code | C08, C09 | In progress |
 | C18 VS Code extension | Chat, approvals and reviewing changes in VS Code | netro-code | C17 | Queued |
 
 ## 4. With the rest of Netro

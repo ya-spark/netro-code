@@ -4,6 +4,7 @@ import { modelChoice, modelName } from '../models.js';
 import { modes } from '../mode.js';
 import { Problem } from '../problem.js';
 import { siteOf, usualSites } from '../sandbox.js';
+import { mostSteps } from '../engine.js';
 import { homeOf, Setup, usableModels } from '../setup.js';
 import { type Changed, changesOf, type Kept, listOf } from '../review.js';
 import { dollars, files, plain } from '../words.js';
@@ -281,7 +282,7 @@ export const commands: Record<string, Command> = {
         const amount = given === 'none' ? null : Number(given);
         const fits =
           what === 'cost' ||
-          (what === 'steps' && Number.isInteger(amount) && amount! >= 1 && amount! <= 500);
+          (what === 'steps' && Number.isInteger(amount) && amount! >= 1 && amount! <= mostSteps);
         if (!fits) {
           throw new Problem(
             'Write such as /limits steps 100, with 1 to 500, or /limits cost 5, in dollars. /limits cost none takes that one away.',

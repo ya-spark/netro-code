@@ -1,8 +1,9 @@
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { isPluginError } from '@netro-runtime/contracts';
-import { ask } from './ask.js';
-import type { Engine } from './engine.js';
+import { ask, exits, piped } from './ask.js';
+import { type Engine, type Limits, mostSteps } from './engine.js';
+import { type Mode, modes } from './mode.js';
 import { providers } from './models.js';
 import { openWith } from './open.js';
 import { Problem } from './problem.js';
@@ -10,6 +11,7 @@ import { homeFolder, isTrusted, type Project, projectAt, trust } from './project
 import { closeSandbox } from './sandbox.js';
 import { homeOf } from './setup.js';
 import { aboutUpdate, program } from './update.js';
+import { plain } from './words.js';
 
 const help = `Netro Code works in your own code with you.
 
@@ -21,7 +23,18 @@ const help = `Netro Code works in your own code with you.
   --model <model>   Such as claude/claude-sonnet-5-6 or ollama/qwen3.5:4b
   --help            Shows this
 
-Without a terminal, such as in a script, it prints the answer to a question and ends.
+In a script, or with --print, it does one task without the screen, prints the answer and ends.
+
+  --print           Without the screen, also in a terminal
+  --json            Prints the outcome as JSON: the answer, the changed files and the cost
+  --mode <mode>     ask, plan or auto. In a script it is ask, which stops where a yes is needed.
+                    auto works on its own in the project, and leaves out what needs a yes
+  --max-steps <n>   Stops after so many steps
+  --max-cost <n>    Stops at about so many dollars
+  --chat <id>       Goes on in the chat that --json named
+  -                 Takes more text from another program: git diff | netro code "Review this" -
+
+It ends with 0 if it is done, 1 if something went wrong, and 2 if it needs you.
 The first time, it asks for an AI key or a model on your own computer. It also finds a key in
 ${providers.flatMap(({ variable }) => variable ?? []).join(', ')}, and a model in NETRO_CODE_MODEL.
 
@@ -33,7 +46,7 @@ they are.`;
 export async function code(words: string[]): Promise<number> {
   try {
     const { values, positionals } = read(words);
-    const hasScreen = process.stdin.isTTY && process.stdout.isTTY;
+    const hasScreen = process.stdin.isTTY && process.stdout.isTTY && !values.print && !values.json;
     if (values.help || (positionals.length === 0 && !hasScreen)) {
       console.log(help);
       return 0;
@@ -43,13 +56,19 @@ export async function code(words: string[]): Promise<number> {
       if (!values.trust && !(await isFine(project))) return 1;
       await trust(project);
     }
+    const mode = modeIn(values.mode);
+    const limits = limitsIn(values);
+    const wanted = positionals.filter((word) => word !== '-').join(' ');
+    const more = positionals.includes('-') ? await piped() : '';
     const { engine, needsSetup } = await openWith(project, values.model);
     try {
       const [last] = await engine.chats();
-      const text = positionals.join(' ');
+      const text = [wanted, more].filter(Boolean).join('\n\n');
       if (hasScreen) {
         // What was not finished is shown first.
         const open = last && (await engine.unfinished(last.id)).length > 0;
+        if (mode) engine.useMode(mode);
+        if (limits) await engine.setLimits(limits);
         const { show } = await import('./screen/show.js');
         const news = newsFor(engine);
         await show({
@@ -66,8 +85,34 @@ export async function code(words: string[]): Promise<number> {
           `Netro Code needs an AI model. Run "netro code" in a terminal to set one up.\n\n${help}`,
         );
       }
-      const write = (text: string) => void process.stdout.write(text);
-      await ask(engine, text, write, values.continue ? last?.id : undefined);
+      const chatId = values.chat ?? (values.continue ? last?.id : undefined);
+      if (values.chat && !(await engine.chats()).some(({ id }) => id === values.chat))
+        throw new Problem(`There is no chat "${values.chat}" in this project.`);
+      const stop = new AbortController();
+      const end = () => stop.abort();
+      process.once('SIGINT', end).once('SIGTERM', end);
+      const outcome = await ask(engine, text, {
+        mode: mode ?? 'ask',
+        stop: stop.signal,
+        ...(chatId !== undefined && { chatId }),
+        ...(limits && { limits }),
+        ...(!values.json && {
+          write: (text: string) =>
+            void process.stdout.write(process.stdout.isTTY ? plain(text) : text),
+        }),
+      });
+      if (values.json) console.log(JSON.stringify(outcome, null, 2));
+      else {
+        if (outcome.problem !== undefined) console.error(outcome.problem);
+        for (const one of outcome.notAllowed) console.error(`Not allowed: ${one}`);
+      }
+      return exits[
+        outcome.state === 'needs a person'
+          ? 'needsPerson'
+          : outcome.state === 'done'
+            ? 'done'
+            : 'problem'
+      ];
     } finally {
       await engine.close();
       await closeSandbox();
@@ -100,12 +145,42 @@ function read(words: string[]) {
         model: { type: 'string' },
         continue: { type: 'boolean', short: 'c' },
         trust: { type: 'boolean' },
+        print: { type: 'boolean', short: 'p' },
+        json: { type: 'boolean' },
+        mode: { type: 'string' },
+        chat: { type: 'string' },
+        'max-steps': { type: 'string' },
+        'max-cost': { type: 'string' },
         help: { type: 'boolean', short: 'h' },
       },
     });
   } catch (error) {
     throw new Problem(`${(error as Error).message}\n\n${help}`);
   }
+}
+
+function modeIn(given?: string): Mode | undefined {
+  if (given === undefined || Object.hasOwn(modes, given)) return given as Mode | undefined;
+  throw new Problem(`"${given}" is not a mode. There is ${Object.keys(modes).join(', ')}.`);
+}
+
+function limitsIn(values: {
+  'max-steps'?: string;
+  'max-cost'?: string;
+}): Partial<Limits> | undefined {
+  const { 'max-steps': steps, 'max-cost': cost } = values;
+  if (
+    steps !== undefined &&
+    !(/^\d+$/.test(steps) && Number(steps) >= 1 && Number(steps) <= mostSteps)
+  )
+    throw new Problem(`--max-steps takes 1 to ${mostSteps}.`);
+  if (cost !== undefined && !/^\d+(\.\d+)?$/.test(cost))
+    throw new Problem('--max-cost takes an amount in dollars, such as 0.50.');
+  if (steps === undefined && cost === undefined) return undefined;
+  return {
+    ...(steps !== undefined && { steps: Number(steps) }),
+    ...(cost !== undefined && { cost: Number(cost) }),
+  };
 }
 
 /** Nothing in a folder is read before the person trusts it. */

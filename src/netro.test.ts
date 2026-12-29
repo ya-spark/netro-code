@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 /** Runs the built program, as a person does. */
-function netro(words: string[], more: Record<string, string> = {}) {
+function netro(words: string[], more: Record<string, string> = {}, input = '') {
   const env: Record<string, string | undefined> = {
     ...process.env,
     NETRO_CODE_HOME: home,
@@ -38,6 +38,7 @@ function netro(words: string[], more: Record<string, string> = {}) {
   };
   return new Promise<{ exit: number | null; out: string; error: string }>((done, failed) => {
     const child = spawn(process.execPath, [program, ...words], { env, cwd: work });
+    child.stdin.end(input);
     let out = '';
     let error = '';
     child.stdout.setEncoding('utf8').on('data', (text: string) => (out += text));
@@ -95,7 +96,8 @@ test('a command runs, in the sandbox or without it', async () => {
     OLLAMA_HOST: ai.address,
   });
   expect(error).toContain('It wanted to change something or run a command');
-  expect(exit).toBe(1);
+  expect(error).toContain('Not allowed: Run echo hi');
+  expect(exit).toBe(2);
 });
 
 test('it knows what is defined in the code', async () => {
@@ -111,4 +113,59 @@ test('it knows what is defined in the code', async () => {
   const more = { NETRO_CODE_MODEL: 'ollama/fake', OLLAMA_HOST: ai.address };
   expect(await netro(['code', '--trust', 'Where?'], more)).toMatchObject({ out: 'There.\n' });
   expect(asked).toContain('2-2: export function tellTime');
+});
+
+test('a script gets the outcome of a task, and nothing that needs a yes is done', async () => {
+  await ai.close();
+  const uses = [
+    { name: 'folder_write', input: { path: 'a.txt', text: 'new\n' } },
+    { name: 'run_command', input: { command: 'echo out > b.txt', outside: true } },
+  ];
+  ai = await fakeOllama(() => {
+    const next = uses.shift();
+    return next ? { use: [next] } : { text: 'All done.' };
+  });
+  const more = { NETRO_CODE_MODEL: 'ollama/fake', OLLAMA_HOST: ai.address };
+  const words = ['code', '--trust', '--mode', 'auto', '--json', '--max-steps', '9', 'Do it', '-'];
+  const { exit, out, error } = await netro(words, more, 'some more\n');
+  expect(error).toBe('');
+  const outcome = JSON.parse(out) as { chat: string };
+  expect(outcome).toMatchObject({
+    ...{ state: 'done', answer: 'All done.', cost: 0 },
+    changed: [{ path: 'a.txt', kind: 'new' }],
+    notAllowed: ['Run echo out > b.txt'],
+  });
+  expect(exit).toBe(0);
+  expect(await readdir(work)).toEqual(['a.txt']);
+  expect(ai.requests[0]!.messages.at(-1)!.content).toContain('Do it\n\nsome more');
+
+  // The next one is in the same chat, and in Ask mode again.
+  const next = await netro(['code', '--chat', outcome.chat, 'And now?'], more);
+  expect(next).toMatchObject({ exit: 0, out: 'All done.\n' });
+  expect(
+    ai.requests
+      .at(-1)!
+      .messages.map(({ content }) => content)
+      .join(),
+  ).toContain('Do it');
+  expect(ai.requests.at(-1)!.messages[0]!.content).not.toContain('The user has set Auto mode');
+});
+
+test('a script hears that a limit was reached, and of words that are wrong', async () => {
+  await ai.close();
+  ai = await fakeOllama(() => ({ use: [{ name: 'folder_list', input: { path: '.' } }] }));
+  const more = { NETRO_CODE_MODEL: 'ollama/fake', OLLAMA_HOST: ai.address };
+  const limited = await netro(['code', '--trust', '--max-steps', '2', 'Go'], more);
+  expect(limited).toMatchObject({ exit: 2, out: '' });
+  expect(limited.error).toContain('2 steps');
+  for (const [words, text] of [
+    [['--mode', 'free'], 'There is ask, plan, auto.'],
+    [['--max-steps', '0'], '1 to 500'],
+    [['--max-cost', 'much'], 'an amount in dollars'],
+    [['--chat', 'x'], 'no chat "x"'],
+  ] as const) {
+    const { exit, error } = await netro(['code', ...words, 'Go'], more);
+    expect(exit).toBe(1);
+    expect(error).toContain(text);
+  }
 });

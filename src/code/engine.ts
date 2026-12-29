@@ -55,6 +55,8 @@ export interface Limits {
   /** In dollars, or null for no limit. */
   cost: number | null;
 }
+/** What the runtime takes. */
+export const mostSteps = 500;
 const usualLimits: Limits = { steps: 50, cost: 2 };
 const framework = 'langgraph';
 
@@ -197,6 +199,31 @@ export class Engine {
 
   get mode(): Mode {
     return this.state.mode;
+  }
+
+  /** The last thing that it said in a task. */
+  async answerOf(jobId: Id): Promise<string> {
+    const row = await this.runtime.db
+      .selectFrom('messages')
+      .select('text')
+      .where((is) => is.and({ jobId, from: 'agent' }))
+      .orderBy('seq', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return (row?.text ?? '').trim();
+  }
+
+  /** Why a task failed, for a person. The runtime knows nothing about what there is here. */
+  aboutFailed(why = 'Something went wrong.'): string {
+    return why.replace(
+      / Press Try again.*in Settings\.$/,
+      ' /limits changes how much a task may use.',
+    );
+  }
+
+  /** Only until this is closed. */
+  useMode(mode: Mode): void {
+    this.state.mode = mode;
   }
 
   /** Counts from the next action, also in the middle of a task. */

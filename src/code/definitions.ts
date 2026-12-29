@@ -243,6 +243,26 @@ export async function definitionsIn(path: string, text: string): Promise<Definit
   }
 }
 
+/** The first place that cannot be read as code, or nothing if all of it can. */
+export async function mistakeIn(path: string, text: string): Promise<number | undefined> {
+  const kind = kindOf(path);
+  // Macros in C and C++ make good code look wrong.
+  if (kind === undefined || kind === 'cpp' || text.length > largest) return undefined;
+  const tree = (await reader(kind)).parser.parse(text);
+  if (!tree) return undefined;
+  try {
+    let node = tree.rootNode;
+    while (node.hasError && !node.isError && !node.isMissing) {
+      const next = node.children.find((one) => one && (one.hasError || one.isMissing));
+      if (!next) break;
+      node = next;
+    }
+    return tree.rootNode.hasError ? node.startPosition.row + 1 : undefined;
+  } finally {
+    tree.delete();
+  }
+}
+
 /** In C and C++ the name is in the middle, such as in "*Store::get(int id) const". */
 function nameOf(text: string): string {
   const name = text.replace(/\([^]*$/, '').replace(/^[\s*&]+/, '');

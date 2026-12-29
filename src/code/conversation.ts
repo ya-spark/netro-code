@@ -171,7 +171,7 @@ export class Conversation {
     this.shown += lines.length;
     if (lines.length > 0) this.entries.push({ type: 'steps', lines });
     if (status === 'done' || status === 'stopped') {
-      const text = status === 'done' ? await this.answerOf(jobId) : '';
+      const text = status === 'done' ? plain(await this.engine.answerOf(jobId)) : '';
       if (text !== '') this.entries.push({ type: 'answer', text });
       if (status === 'stopped') this.entries.push({ type: 'note', text: 'Stopped.' });
       if (this.engine.mode === 'auto') await this.addChanges(jobId);
@@ -179,12 +179,8 @@ export class Conversation {
       return;
     }
     const why = {
-      // The runtime knows nothing about the screen.
-      failed: (this.now.why ?? 'Something went wrong.').replace(
-        / Press Try again.*in Settings\.$/,
-        ' /limits changes how much a task may use.',
-      ),
-      paused: (await this.answerOf(jobId)) || 'This was not finished.',
+      failed: this.engine.aboutFailed(this.now.why),
+      paused: (await this.engine.answerOf(jobId)) || 'This was not finished.',
     }[status as 'failed' | 'paused'];
     this.set({ state: 'held', why: plain(why), text: '', asks: [], cost });
   }
@@ -197,17 +193,6 @@ export class Conversation {
     if (changed.length === 0) return;
     const text = `It changed ${files(changed.length)}. /review goes through what to keep, and /undo goes back.\n${listOf(changed)}`;
     this.entries.push({ type: 'note', text });
-  }
-
-  private async answerOf(jobId: Id): Promise<string> {
-    const row = await this.engine.runtime.db
-      .selectFrom('messages')
-      .select('text')
-      .where((is) => is.and({ jobId, from: 'agent' }))
-      .orderBy('seq', 'desc')
-      .limit(1)
-      .executeTakeFirst();
-    return plain(row?.text ?? '').trim();
   }
 
   /** After a yes or no. The task goes on once nothing waits any more. */
