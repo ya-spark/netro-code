@@ -19,11 +19,20 @@ You see every change, keep what you want, and can go back.
 
 ## Done when
 
-- [ ] Accepting one part of a change and rejecting another leaves the file exactly as chosen.
-- [ ] After undo, every file git tracks and every new file is as it was before the step, including after a command changed them.
-- [ ] Undo never overwrites a user's own edit without asking.
-- [ ] `git log` and `git stash list` are the same before and after.
-- [ ] Line endings and file permissions are kept, also on Windows.
+- [x] Accepting one part of a change and rejecting another leaves the file exactly as chosen.
+- [x] After undo, every file git tracks and every new file is as it was before the step, including after a command changed them.
+- [x] Undo never overwrites a user's own edit without asking.
+- [x] `git log` and `git stash list` are the same before and after.
+- [x] Line endings and file permissions are kept, also on Windows.
+
+## How it is built
+
+- `src/code/steps.ts` keeps each step that changed files. For a change to one file only that file is copied. For a command, all files are looked at before and after it.
+- "The project's files" are those that git tracks and every new one, or without git all that no `.gitignore` leaves out. The copies are kept for 30 days.
+- Taking one part of a change is done by the engine. Choosing it with the keyboard comes with the screen in C06.
+- Going back to a step undoes all that came after it, also from other chats, because later steps build on earlier ones. Files that you edited since are left as they are, unless you say that they should go back too.
+- What you change in an editor while a command runs counts as done by the command.
+- Files over 50 MB are not copied. In a folder without git, neither are links.
 
 ## Not in this item
 

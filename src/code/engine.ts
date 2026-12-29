@@ -7,15 +7,19 @@ import type {
   Json,
   MemoryItem,
   Scope,
+  Waiting,
 } from '@netro-runtime/contracts';
 import { NetroRuntime, type Product, productFolder } from '@netro-runtime/core';
 import { around } from './around.js';
+import { chosenParts, type Edit, editOf } from './edits.js';
 import { lock } from './lock.js';
 import type { ModelChoice } from './models.js';
 import { plugins } from './plugins.js';
+import { Problem } from './problem.js';
 import type { Project } from './project.js';
 import { aboutProject, FolderRules } from './rules.js';
 import { codeId, searchWords, withSearch } from './search.js';
+import { databaseSteps, type Step, Steps } from './steps.js';
 
 // Its warnings are for programmers, and would appear in the middle of an answer.
 (globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
@@ -27,6 +31,20 @@ const instructions = [
   '- Make the smallest change that does all of what was asked. Leave everything else as it is.',
   '- Answer in plain, short language. Name the files, with the line where it helps, such as src/date.ts:12.',
 ].join('\n');
+
+/** Something that a person has to say yes or no to. */
+export interface Ask extends Waiting {
+  /** The change to a file that it would make. */
+  edit?: Edit;
+}
+
+/** So that the agent does not go on as if its work was still there. */
+function aboutUndone(all: Step[], chatId?: Id): string {
+  const undone = all.filter((step) => step.undone && step.chatId === chatId).slice(-10);
+  if (undone.length === 0) return '';
+  const list = undone.map(({ title }) => `- ${title}`).join('\n');
+  return `The user undid these steps of yours, so the files are as they were before them. Do not do them again unless the user asks:\n${list}`;
+}
 
 /**
  * The runtime with the one agent of Netro Code, in one project. Each project has data of its own,
@@ -40,6 +58,8 @@ export class Engine {
     readonly agentId: Id,
     /** Of the person. */
     readonly scope: Scope,
+    /** What changed files, and how to go back. */
+    readonly steps: Steps,
     /** What the runtime calls the project. Its chats and memory belong to it. */
     private readonly projectId: Id,
     private readonly unlock: () => void,
@@ -49,19 +69,33 @@ export class Engine {
   static async open(project: Project): Promise<Engine> {
     const unlock = lock(project.data);
     let runtime: NetroRuntime | undefined;
+    let steps: Steps | undefined;
     try {
       const rules = new FolderRules(project);
       const product: Product = {
-        profile: () => aboutProject(project),
+        steps: databaseSteps,
+        profile: async (scope) => {
+          const { chatId } = await runtime!.projects.around(scope);
+          const parts = [await aboutProject(project), aboutUndone(await steps!.all(), chatId)];
+          return parts.filter(Boolean).join('\n\n');
+        },
         beside: (gateways) => withSearch(gateways, project, () => runtime!.gate),
         toolWords: (id, tool) => (id === codeId ? searchWords[tool] : undefined),
-        around: (gateways) => around(gateways, { project, rules }),
+        around: (gateways) =>
+          around(gateways, {
+            project,
+            rules,
+            runtime: () => runtime!,
+            steps: () => steps!,
+          }),
       };
       runtime = await NetroRuntime.open({
         folder: productFolder('netro-code', project.data),
         packages: await plugins(),
         product,
       });
+      steps = new Steps(runtime.db, project);
+      await steps.begin();
       const scope = runtime.ownerScope();
       const [known] = await runtime.projects.list(scope);
       const projectId = known?.id ?? (await runtime.projects.add(scope, project.name));
@@ -70,7 +104,7 @@ export class Engine {
       await runtime.learner.setLearning(scope, false);
       const agentId = await agentIn(runtime, scope);
       await giveFolder(runtime, scope, agentId, project.root);
-      return new Engine(project, runtime, agentId, scope, projectId, unlock);
+      return new Engine(project, runtime, agentId, scope, steps, projectId, unlock);
     } catch (error) {
       await runtime?.stop().catch(() => undefined);
       await runtime?.close();
@@ -109,6 +143,43 @@ export class Engine {
       text,
       ...(chatId === undefined ? { projectId } : { chatId }),
     });
+  }
+
+  /** What a task waits for. */
+  async waiting(jobId: Id): Promise<Ask[]> {
+    const waiting = await this.runtime.rules.waiting(this.scope);
+    const calls = await this.runtime.db
+      .selectFrom('calls')
+      .select('approvalId')
+      .where((is) => is.and({ jobId, state: 'waiting' }))
+      .execute();
+    const own = waiting.filter((one) => calls.some((call) => call.approvalId === one.approvalId));
+    return Promise.all(
+      own.map(async (one) => {
+        const edit = await editOf(this.project, one.action);
+        return { ...one, ...(edit && { edit }) };
+      }),
+    );
+  }
+
+  /** With `always`, the answer counts from now on, for the same thing in this project. */
+  async answer(ask: Ask, answer: 'allow' | 'deny', always = false): Promise<void> {
+    const [keep] = ask.suggested;
+    if (always && !keep) throw new Problem('This has to be asked every time.');
+    await this.runtime.rules.answer(
+      this.scope,
+      ask.approvalId,
+      answer,
+      always && keep ? { agentId: keep.agentId, action: keep.action, only: keep.only } : undefined,
+    );
+  }
+
+  /** Says yes to some parts of a change to a file, and no to the others. */
+  async answerParts(ask: Ask, chosen: boolean[]): Promise<void> {
+    if (!ask.edit || !chosen.some(Boolean)) return this.answer(ask, 'deny');
+    const all = ask.edit.parts.every((_, at) => chosen[at]);
+    const details = all ? undefined : chosenParts(ask.action, ask.edit, chosen);
+    await this.runtime.rules.answer(this.scope, ask.approvalId, 'allow', undefined, details);
   }
 
   /** The one used last comes first. */
