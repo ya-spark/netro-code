@@ -14,7 +14,7 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| C01 Project skeleton | A `netro-code` command that starts the shared engine and answers a question | netro-code | None | Queued |
+| C01 Project skeleton | The `netro` command with `code` as its first part, which starts the shared engine and answers a question | netro-code | None | Queued |
 | C02 Coding test set | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
 | C03 Files and commands | Tools to read, search and change files and run commands. Item 022 in `netro-platform` | netrobot | None | Queued |
 | C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats | netrobot | None | Queued |

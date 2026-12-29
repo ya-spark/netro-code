@@ -7,6 +7,7 @@ Last updated: 29 December 2026. **Draft, to discuss with Yaseen.** Nothing is bu
 - It works on its own or in VS Code, with its own space: projects, codebase search, reviewable changes, a terminal, git, modes and safety limits.
 - The command line tool comes first. The VS Code extension and a Code section in the Netro app are built on it.
 - It uses the same engine, AI models and Netro Gateway as Netro Assistant and Netro Agents.
+- The command is `netro code`. `netro` is one command for all of Netro, so other parts can be added to it later.
 - The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
 - `netrobot` has priority 1 and `netro-code` priority 2. `netro-gateway` grows alongside both.
 
@@ -49,11 +50,13 @@ Checked in the `netrobot` code on 29 December 2026. The core does not depend on 
 
 **How the code is shared.** `netro-code` includes `netrobot` as a git submodule at an exact version, as `netro-platform` does. Once the engine is stable, its packages can be published to npm instead. The engine never mentions Netro Code.
 
+**The `netro` command.** It only finds the part that was asked for, such as `code`, and starts it. Netro Code brings it first, because nothing else uses it yet. The `netrobot` command stays as it is for now.
+
 ## Decisions by area
 
 ### 1. Projects
 
-- A project is a folder, usually a git repo. Running `netro-code` in it opens it.
+- A project is a folder, usually a git repo. Running `netro code` in it opens it.
 - Rules come from `AGENTS.md` in the repo, a file many coding tools already read. A team shares it through git.
 - Memory, chats and permissions stay on the user's computer, in the folder `.netro-code` in their home folder. Nothing private is written into the repo.
 - A new folder has to be trusted before anything in it is used. A repo's own files can make Netro Code stricter, but can never allow more. Otherwise a harmful repo could give itself permission.
@@ -149,4 +152,5 @@ Each has a suggestion, which is used until Yaseen decides.
 3. **When does building start?** Suggested: once the first version of `netrobot` is finished, starting with the four changes to it above, as both products need them.
 4. **Which mode does it start in?** Suggested: Ask.
 5. **How much does Windows matter at first?** Suggested: Mac and Linux get all of Auto mode first, and Windows asks before commands until its sandbox is ready.
-6. **What is the command called?** Suggested: `netro-code`. The names `netro-code` and `netro` were both free on npm on 29 December 2026. Neither has been checked for trademarks.
+
+The name `netro` was free on npm on 29 December 2026. It has not been checked for trademarks.
