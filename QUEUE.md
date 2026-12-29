@@ -1,6 +1,6 @@
 # Queue
 
-**Ready to start.** `netrobot` uses the runtime from its own repo, and the runtime has what the first version needs. The first item is C01.
+**The first version is being built.** The runtime has what it needs.
 
 The work for Netro Code, in order. Take the first queued item whose needs are done. Each item of the first version links to its spec. Later items get one when their step is next.
 
@@ -14,7 +14,7 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| [C01 Project skeleton](docs/specs/C01-project-skeleton.md) | The `netro` command with `code` as its first part, which starts the shared runtime and answers a question. Until the runtime is on npm, keep built copies in `vendor/`, as `netrobot` does | netro-code | R09 | Queued |
+| [C01 Project skeleton](docs/specs/C01-project-skeleton.md) | The `netro` command with `code` as its first part, which starts the shared runtime and answers a question. Until the runtime is on npm, keep built copies in `vendor/`, as `netrobot` does | netro-code | R09 | Done |
 | [C02 Coding test set](docs/specs/C02-coding-test-set.md) | Small coding tasks with a known right result, run with any model | netro-code | C01 | Queued |
 | C03 Files and commands | Tools to read, search and change files and run commands. R10, and item 022 in `netro-platform` | netro-runtime | R07 | Done |
 | C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats. R11 | netro-runtime | R07 | Done |

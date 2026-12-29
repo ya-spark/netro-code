@@ -1,0 +1,52 @@
+{
+  "name": "netro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Netro Code, a coding assistant that works in your own code",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "netro": "bin/netro.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/testing"
+  ],
+  "scripts": {
+    "start": "node bin/netro.js",
+    "build": "tsc",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check": "npm run build && npm run lint && npm test"
+  },
+  "dependencies": {
+    "@netro-runtime/contracts": "file:vendor/netro-runtime-contracts-0.1.0.tgz",
+    "@netro-runtime/core": "file:vendor/netro-runtime-core-0.1.0.tgz",
+    "@netro-runtime/plugin-agents-standard": "file:vendor/netro-runtime-plugin-agents-standard-0.1.0.tgz",
+    "@netro-runtime/plugin-framework-langgraph": "file:vendor/netro-runtime-plugin-framework-langgraph-0.1.0.tgz",
+    "@netro-runtime/plugin-gateways-builtin": "file:vendor/netro-runtime-plugin-gateways-builtin-0.1.0.tgz",
+    "@netro-runtime/plugin-memory-builtin": "file:vendor/netro-runtime-plugin-memory-builtin-0.1.0.tgz",
+    "@netro-runtime/plugin-models-claude": "file:vendor/netro-runtime-plugin-models-claude-0.1.0.tgz",
+    "@netro-runtime/plugin-models-gemini": "file:vendor/netro-runtime-plugin-models-gemini-0.1.0.tgz",
+    "@netro-runtime/plugin-models-ollama": "file:vendor/netro-runtime-plugin-models-ollama-0.1.0.tgz",
+    "@netro-runtime/plugin-models-openai": "file:vendor/netro-runtime-plugin-models-openai-0.1.0.tgz",
+    "@netro-runtime/plugin-safety-builtin": "file:vendor/netro-runtime-plugin-safety-builtin-0.1.0.tgz",
+    "@netro-runtime/plugin-sdk": "file:vendor/netro-runtime-plugin-sdk-0.1.0.tgz"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

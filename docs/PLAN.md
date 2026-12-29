@@ -1,6 +1,6 @@
 # Netro Code plan
 
-Last updated: 29 December 2026. Nothing is built yet.
+Last updated: 29 December 2026. The first version is being built.
 
 ## Agreed
 
