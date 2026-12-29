@@ -4,15 +4,24 @@ import type {
   Id,
   Job,
   JobEvent,
+  JobStatus,
   Json,
   MemoryItem,
+  RuleView,
   Scope,
   Waiting,
 } from '@netro-runtime/contracts';
-import { NetroRuntime, type Product, productFolder } from '@netro-runtime/core';
+import {
+  getOption,
+  NetroRuntime,
+  type Product,
+  productFolder,
+  setOption,
+} from '@netro-runtime/core';
 import { around } from './around.js';
 import { chosenParts, type Edit, editOf } from './edits.js';
 import { lock } from './lock.js';
+import { aboutMode, asksEachTime, forbidden, type Mode } from './mode.js';
 import type { ModelChoice } from './models.js';
 import { plugins } from './plugins.js';
 import { Problem } from './problem.js';
@@ -31,6 +40,8 @@ const instructions = [
   '- Make the smallest change that does all of what was asked. Leave everything else as it is.',
   '- Answer in plain, short language. Name the files, with the line where it helps, such as src/date.ts:12.',
 ].join('\n');
+
+const modeOption = 'code.mode';
 
 /** Something that a person has to say yes or no to. */
 export interface Ask extends Waiting {
@@ -60,6 +71,7 @@ export class Engine {
     readonly scope: Scope,
     /** What changed files, and how to go back. */
     readonly steps: Steps,
+    private readonly state: { mode: Mode },
     /** What the runtime calls the project. Its chats and memory belong to it. */
     private readonly projectId: Id,
     private readonly unlock: () => void,
@@ -70,13 +82,19 @@ export class Engine {
     const unlock = lock(project.data);
     let runtime: NetroRuntime | undefined;
     let steps: Steps | undefined;
+    const state: { mode: Mode } = { mode: 'ask' };
     try {
       const rules = new FolderRules(project);
       const product: Product = {
         steps: databaseSteps,
+        forbid: async ({ action }) => forbidden(state.mode, action),
         profile: async (scope) => {
           const { chatId } = await runtime!.projects.around(scope);
-          const parts = [await aboutProject(project), aboutUndone(await steps!.all(), chatId)];
+          const parts = [
+            await aboutProject(project),
+            aboutMode(state.mode),
+            aboutUndone(await steps!.all(), chatId),
+          ];
           return parts.filter(Boolean).join('\n\n');
         },
         beside: (gateways) => withSearch(gateways, project, () => runtime!.gate),
@@ -99,12 +117,13 @@ export class Engine {
       const scope = runtime.ownerScope();
       const [known] = await runtime.projects.list(scope);
       const projectId = known?.id ?? (await runtime.projects.add(scope, project.name));
-      await runtime.start();
+      state.mode = (await getOption<Mode>(runtime.db, scope.workspaceId, modeOption)) ?? 'ask';
+      await startHeld(runtime, scope);
       // One more question to the model after each message would cost more than it helps here.
       await runtime.learner.setLearning(scope, false);
       const agentId = await agentIn(runtime, scope);
       await giveFolder(runtime, scope, agentId, project.root);
-      return new Engine(project, runtime, agentId, scope, steps, projectId, unlock);
+      return new Engine(project, runtime, agentId, scope, steps, state, projectId, unlock);
     } catch (error) {
       await runtime?.stop().catch(() => undefined);
       await runtime?.close();
@@ -113,7 +132,19 @@ export class Engine {
     }
   }
 
+  get mode(): Mode {
+    return this.state.mode;
+  }
+
+  /** Counts from the next action, also in the middle of a task. */
+  async setMode(mode: Mode): Promise<void> {
+    this.state.mode = mode;
+    await setOption(this.runtime.db, this.scope.workspaceId, modeOption, mode);
+  }
+
+  /** What is being worked on waits, and can go on after the next start. */
   async close(): Promise<void> {
+    await holdAll(this.runtime, this.scope);
     await this.runtime.stop();
     await this.runtime.close();
     this.unlock();
@@ -157,7 +188,9 @@ export class Engine {
     return Promise.all(
       own.map(async (one) => {
         const edit = await editOf(this.project, one.action);
-        return { ...one, ...(edit && { edit }) };
+        // For those, no "always" is offered.
+        const suggested = asksEachTime(one.action) ? [] : one.suggested;
+        return { ...one, suggested, ...(edit && { edit }) };
       }),
     );
   }
@@ -165,7 +198,8 @@ export class Engine {
   /** With `always`, the answer counts from now on, for the same thing in this project. */
   async answer(ask: Ask, answer: 'allow' | 'deny', always = false): Promise<void> {
     const [keep] = ask.suggested;
-    if (always && !keep) throw new Problem('This has to be asked every time.');
+    if (always && (!keep || asksEachTime(ask.action)))
+      throw new Problem('This has to be asked every time.');
     await this.runtime.rules.answer(
       this.scope,
       ask.approvalId,
@@ -180,6 +214,49 @@ export class Engine {
     const all = ask.edit.parts.every((_, at) => chosen[at]);
     const details = all ? undefined : chosenParts(ask.action, ask.edit, chosen);
     await this.runtime.rules.answer(this.scope, ask.approvalId, 'allow', undefined, details);
+  }
+
+  /** What a person said "always" to in this project. */
+  rules(): Promise<RuleView[]> {
+    return this.runtime.rules.list(this.scope);
+  }
+
+  async deleteRule(id: Id): Promise<void> {
+    await this.runtime.rules.delete(this.scope, id);
+  }
+
+  status(jobId: Id): Promise<JobStatus> {
+    return this.runtime.jobs.status(this.scope, jobId);
+  }
+
+  /** The tasks of a chat that did not end, the oldest first. */
+  async unfinished(chatId: Id): Promise<{ jobId: Id; status: JobStatus }[]> {
+    const found = await this.runtime.jobs.inChat(this.scope, chatId);
+    return found.map(({ job, status }) => ({ jobId: job.id, status }));
+  }
+
+  /** What a chat cost so far, as an estimate. `all` is false if a model has no known price. */
+  async cost(chatId: Id): Promise<{ total: number; all: boolean }> {
+    const rows = await this.runtime.db
+      .selectFrom('usage')
+      .innerJoin('jobs', 'jobs.id', 'usage.jobId')
+      .select('usage.cost')
+      .where('jobs.chatId', '=', chatId)
+      .execute();
+    return {
+      total: rows.reduce((sum, { cost }) => sum + (cost ?? 0), 0),
+      all: rows.every(({ cost }) => cost !== null),
+    };
+  }
+
+  /** What a step gave back, word for word, for a person to read. */
+  async result(jobId: Id, stepId: Id): Promise<Json | undefined> {
+    const row = await this.runtime.db
+      .selectFrom('calls')
+      .select('result')
+      .where((is) => is.and({ jobId, callId: `${jobId}/${stepId}` }))
+      .executeTakeFirst();
+    return row?.result == null ? undefined : (JSON.parse(row.result) as Json);
   }
 
   /** The one used last comes first. */
@@ -207,6 +284,31 @@ export class Engine {
   watch(jobId: Id): Promise<AsyncIterable<JobEvent>> {
     return this.runtime.jobs.watch(this.scope, jobId);
   }
+}
+
+const working: JobStatus[] = ['running', 'queued'];
+
+/** Every task that is worked on waits until a person lets it go on. */
+async function holdAll(runtime: NetroRuntime, scope: Scope): Promise<void> {
+  const rows = await runtime.db
+    .selectFrom('jobs')
+    .select('id')
+    .where('state', '!=', 'ended')
+    .execute();
+  for (const { id } of rows) {
+    const status = await runtime.jobs.status(scope, id).catch(() => undefined);
+    if (status && working.includes(status)) await runtime.jobs.pause(scope, id);
+  }
+}
+
+/** The runtime goes on with unfinished tasks by itself. Here the person is asked first. */
+async function startHeld(runtime: NetroRuntime, scope: Scope): Promise<void> {
+  await runtime.pause.set(scope.workspaceId, true);
+  await runtime.start();
+  await holdAll(runtime, scope);
+  await runtime.pause.set(scope.workspaceId, false);
+  // A yes or no that a task did not hear of before the program ended.
+  await runtime.jobs.carryOn();
 }
 
 async function agentIn(runtime: NetroRuntime, scope: Scope): Promise<Id> {
