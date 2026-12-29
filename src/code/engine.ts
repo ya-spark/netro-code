@@ -19,7 +19,9 @@ import {
   setOption,
 } from '@netro-runtime/core';
 import { around } from './around.js';
+import { Commits } from './commit.js';
 import { chosenParts, type Edit, editOf } from './edits.js';
+import { gitWords, withGit } from './git-tools.js';
 import { lock } from './lock.js';
 import { aboutMode, asksEachTime, forbidden, type Mode } from './mode.js';
 import type { ModelChoice } from './models.js';
@@ -38,6 +40,7 @@ const instructions = [
   '- Look at the code before you say anything about it or change it. Never guess what a file says.',
   '- Follow the way the project is written already: its names, its style and the libraries it uses.',
   '- Make the smallest change that does all of what was asked. Leave everything else as it is.',
+  '- Commit only when the user asks for it, with git_commit.',
   '- Answer in plain, short language. Name the files, with the line where it helps, such as src/date.ts:12.',
 ].join('\n');
 
@@ -97,8 +100,18 @@ export class Engine {
           ];
           return parts.filter(Boolean).join('\n\n');
         },
-        beside: (gateways) => withSearch(gateways, project, () => runtime!.gate),
-        toolWords: (id, tool) => (id === codeId ? searchWords[tool] : undefined),
+        beside: (gateways) =>
+          withGit(
+            withSearch(gateways, project, () => runtime!.gate),
+            {
+              project,
+              runtime: () => runtime!,
+              steps: () => steps!,
+              commits: () => new Commits(project, steps!),
+            },
+          ),
+        toolWords: (id, tool) =>
+          id === codeId ? { ...searchWords, ...gitWords }[tool] : undefined,
         around: (gateways) =>
           around(gateways, {
             project,

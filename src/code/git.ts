@@ -10,13 +10,18 @@ export interface GitResult {
 export function git(
   root: string,
   words: string[],
-  { input, env }: { input?: Buffer; env?: Record<string, string> } = {},
+  {
+    input,
+    env,
+    patience,
+  }: { input?: Buffer; env?: Record<string, string>; patience?: number } = {},
 ): Promise<GitResult> {
   return new Promise((done, failed) => {
     // A repo can name a program there that git would start by itself.
     const child = spawn('git', ['-c', 'core.fsmonitor=false', ...words], {
       cwd: root,
       windowsHide: true,
+      ...(patience !== undefined && { timeout: patience }),
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
     });
     const out: Buffer[] = [];
