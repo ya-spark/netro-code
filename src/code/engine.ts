@@ -15,6 +15,7 @@ import type { ModelChoice } from './models.js';
 import { plugins } from './plugins.js';
 import type { Project } from './project.js';
 import { aboutProject, FolderRules } from './rules.js';
+import { codeId, searchWords, withSearch } from './search.js';
 
 // Its warnings are for programmers, and would appear in the middle of an answer.
 (globalThis as { AI_SDK_LOG_WARNINGS?: boolean }).AI_SDK_LOG_WARNINGS = false;
@@ -52,6 +53,8 @@ export class Engine {
       const rules = new FolderRules(project);
       const product: Product = {
         profile: () => aboutProject(project),
+        beside: (gateways) => withSearch(gateways, project, () => runtime!.gate),
+        toolWords: (id, tool) => (id === codeId ? searchWords[tool] : undefined),
         around: (gateways) => around(gateways, { project, rules }),
       };
       runtime = await NetroRuntime.open({

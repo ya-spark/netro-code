@@ -20,7 +20,7 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 | C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats. R11 | netro-runtime | R07 | Done |
 | [C05 Projects](docs/specs/C05-projects.md) | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime`, which is done | both | C01, R14 | Done |
 | [C06 Terminal screen](docs/specs/C06-terminal-screen.md) | Chat, live steps, approvals and stop, in the terminal | netro-code | C01 | Queued |
-| [C07 Finding code](docs/specs/C07-finding-code.md) | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05, R12 | Queued |
+| [C07 Finding code](docs/specs/C07-finding-code.md) | Text and file name search that leaves out ignored and secret files | netro-code | C03, C05, R12 | Done |
 | [C08 Changes, review and undo](docs/specs/C08-changes-review-and-undo.md) | Diffs to accept or reject in part, and undo to any step | netro-code | C03, C05, C06 | Queued |
 | [C09 Plan and Ask modes](docs/specs/C09-plan-and-ask-modes.md) | Modes that the runtime enforces, with rules for each project | netro-code | C03, C05, C06, R13 | Queued |
 | [C10 Branches and commits](docs/specs/C10-branches-and-commits.md) | Git status, branches and commits, only when asked | netro-code | C08, C09 | Queued |
