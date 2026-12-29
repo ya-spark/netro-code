@@ -1,0 +1,75 @@
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { fakeOllama } from './testing/fake-ollama.js';
+
+const program = fileURLToPath(new URL('../bin/netro.js', import.meta.url));
+let home: string;
+let ai: Awaited<ReturnType<typeof fakeOllama>>;
+
+beforeEach(async () => {
+  home = await mkdtemp(join(tmpdir(), 'netro-code-'));
+  ai = await fakeOllama(({ messages }) => ({
+    text: messages.at(-1)!.content.includes('2 + 2') ? 'It is 4.' : 'I do not know.',
+  }));
+});
+afterEach(async () => {
+  await ai.close();
+  await rm(home, { recursive: true, maxRetries: 10 });
+});
+
+/** Runs the built program, as a person does. */
+function netro(words: string[], more: Record<string, string> = {}) {
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    NETRO_CODE_HOME: home,
+    OLLAMA_HOST: ai.address,
+    ANTHROPIC_API_KEY: '',
+    OPENAI_API_KEY: '',
+    GEMINI_API_KEY: '',
+    ...more,
+  };
+  return new Promise<{ exit: number | null; out: string; error: string }>((done, failed) => {
+    const child = spawn(process.execPath, [program, ...words], { env });
+    let out = '';
+    let error = '';
+    child.stdout.setEncoding('utf8').on('data', (text: string) => (out += text));
+    child.stderr.setEncoding('utf8').on('data', (text: string) => (error += text));
+    child.once('error', failed);
+    child.once('close', (exit) => done({ exit, out, error }));
+  });
+}
+
+test('answers a question', async () => {
+  const words = ['code', '--model', 'ollama/fake', 'what is 2 + 2?'];
+  expect(await netro(words)).toEqual({ exit: 0, out: 'It is 4.\n', error: '' });
+  // Also when its data is there already, with the model from the environment.
+  const again = await netro(['code', 'what is 2 + 2?'], { NETRO_CODE_MODEL: 'ollama/fake' });
+  expect(again).toEqual({ exit: 0, out: 'It is 4.\n', error: '' });
+});
+
+test('lists its parts, and says so when there is no such part', async () => {
+  const alone = await netro([]);
+  expect(alone.exit).toBe(0);
+  expect(alone.out).toContain('netro code');
+  const other = await netro(['something-else']);
+  expect(other.exit).toBe(1);
+  expect(other.error).toContain('no part called "something-else"');
+  expect(other.error).toContain('netro code');
+});
+
+test('says plainly what is missing or wrong', async () => {
+  const without = await netro(['code', 'hello']);
+  expect(without).toMatchObject({ exit: 1, out: '' });
+  expect(without.error).toContain('needs an AI model');
+  const wrong = await netro(['code', '--model', 'nobody/x', 'hello']);
+  expect(wrong.error).toContain('"nobody/x" is not a model');
+  await ai.close();
+  const away = await netro(['code', '--model', 'ollama/fake', 'hello']);
+  expect(away).toMatchObject({ exit: 1 });
+  expect(away.error).toContain('Could not reach Ollama');
+  ai = await fakeOllama(() => ({}));
+});

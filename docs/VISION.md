@@ -18,10 +18,10 @@ If you do not like the result, one command puts the files back as they were.
 
 You choose how freely it works:
 
-| Mode | What it does |
-| --- | --- |
-| **Plan** | Reads and searches only, then gives you a plan to approve |
-| **Ask** | Asks before each change and each command. This is the starting mode |
+| Mode     | What it does                                                             |
+| -------- | ------------------------------------------------------------------------ |
+| **Plan** | Reads and searches only, then gives you a plan to approve                |
+| **Ask**  | Asks before each change and each command. This is the starting mode      |
 | **Auto** | Works on its own inside the project, and shows you everything at the end |
 
 ## What we hold to
