@@ -12,6 +12,16 @@ It says how many were right, the cost, the time and the number of steps. `--keep
 - Each task runs in a fresh copy. The check is put in after the work is done, so the assistant cannot read it.
 - It runs in Auto mode. Outside the sandbox, and on Windows, only commands that run the project's tests or one of its scripts are allowed.
 
+## Results so far
+
+| Model | Right | When | Note |
+| --- | --- | --- | --- |
+| `ollama/qwen3.5:4b` | 5 of 21 | 29 December 2026 | On a computer without a graphics card, in 72 minutes |
+
+- That run was with a version from before some fixes. In two of the tasks Ollama ran out of memory, and in two the model left code that does not run. Those four were run again with the newest version: one was right, one stopped because Ollama could not read what the model wrote, and in the other two the code ran but did not do all that was asked. That error of Ollama is now tried again, in `netro-runtime`.
+- So a model this small does for questions and small changes that you check yourself. For real work, use a larger one.
+- Claude, OpenAI and Gemini were not run yet. They need a key, and cost money.
+
 ## Add a task
 
 Make a folder in `tasks/`:

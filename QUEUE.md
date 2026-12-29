@@ -15,7 +15,7 @@ A developer asks for a change in their repo from the terminal, reviews it, runs 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
 | [C01 Project skeleton](docs/specs/C01-project-skeleton.md) | The `netro` command with `code` as its first part, which starts the shared runtime and answers a question. Until the runtime is on npm, keep built copies in `vendor/`, as `netrobot` does | netro-code | R09 | Done |
-| [C02 Coding test set](docs/specs/C02-coding-test-set.md) | Small coding tasks with a known right result, run with any model | netro-code | C01 | In progress |
+| [C02 Coding test set](docs/specs/C02-coding-test-set.md) | Small coding tasks with a known right result, run with any model | netro-code | C01 | Done, but for runs with Claude, OpenAI and Gemini, which need Yaseen's keys |
 | C03 Files and commands | Tools to read, search and change files and run commands. R10, and item 022 in `netro-platform` | netro-runtime | R07 | Done |
 | C04 Long tasks | Shortens what was read while a job runs, and asks Claude to cache what repeats. R11 | netro-runtime | R07 | Done |
 | [C05 Projects](docs/specs/C05-projects.md) | Trusting a folder, rules from `AGENTS.md`, and memory and chats for each project. Memory is R14 in `netro-runtime`, which is done | both | C01, R14 | Done |
