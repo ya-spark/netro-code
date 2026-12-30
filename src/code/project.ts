@@ -24,7 +24,10 @@ export interface Project {
 
 /** The project that a folder is in: the whole git repo, or the folder itself without one. */
 export async function projectAt(folder: string, home = homeFolder()): Promise<Project> {
-  const start = await realpath(folder);
+  const start = await realpath(folder).catch(() => undefined);
+  if (!start || !(await stat(start)).isDirectory()) {
+    throw new Problem(`There is no folder ${folder}.`);
+  }
   const own = await realpath(homedir()).catch(() => homedir());
   let root = start;
   let git = false;

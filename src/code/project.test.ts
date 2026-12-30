@@ -25,6 +25,7 @@ test('the whole repo is the project, and a folder without git is one too', async
     root: join(shop.root, 'plain/src'),
     git: false,
   });
+  await expect(projectAt(join(shop.root, 'nowhere'), home)).rejects.toThrow('There is no folder');
   await expect(projectAt(homedir(), home)).rejects.toThrow('all of your files');
   await expect(projectAt(home, home)).rejects.toThrow('data of Netro Code');
 });
