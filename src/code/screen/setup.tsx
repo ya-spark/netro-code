@@ -5,7 +5,7 @@ import type { Engine } from '../engine.js';
 import { awsRegion, modelName, type ModelChoice, type Provider, providers } from '../models.js';
 import { copyFromNetroBot, keysInNetroBot, regionInNetroBot } from '../netrobot.js';
 import { messageOf } from '../problem.js';
-import { localModels, useKeys, useLocal } from '../setup.js';
+import { localModels, useAwsEnvironment, useKeys, useLocal } from '../setup.js';
 import { plain } from '../words.js';
 import { Choice, type Option } from './choice.js';
 import { type Draft, Input } from './input.js';
@@ -13,7 +13,9 @@ import { type Draft, Input } from './input.js';
 type Step =
   | { type: 'start' }
   | { type: 'key'; provider: Provider }
-  | { type: 'region'; key: string }
+  | { type: 'aws'; provider: Provider }
+  /** Without a key, it is for those of the environment. */
+  | { type: 'region'; key?: string }
   | { type: 'wait'; text: string }
   | { type: 'local'; models: ModelInfo[] }
   | { type: 'no local' };
@@ -120,7 +122,27 @@ export function SetupScreen({ engine, onDone }: SetupScreenProps) {
               );
             }
             if (id === 'ollama') return findLocal();
-            go({ type: 'key', provider: providers.find((provider) => provider.id === id)! });
+            const provider = providers.find((provider) => provider.id === id)!;
+            go({ type: id === 'bedrock' ? 'aws' : 'key', provider });
+          }}
+        />
+      )}
+      {step.type === 'aws' && (
+        <Choice
+          title="Which AWS keys should it use?"
+          options={[
+            {
+              label:
+                'Those in the environment variables (AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY). They are not saved',
+              value: 'environment',
+            },
+            { label: 'A Bedrock API key that I paste', value: 'paste' },
+          ]}
+          onChoose={(which) => {
+            if (which === undefined) return go({ type: 'start' });
+            if (which === 'paste') return go({ type: 'key', provider: step.provider });
+            if (!awsRegion()) return go({ type: 'region' });
+            work('Trying the AWS keys', step, () => useAwsEnvironment(engine));
           }}
         />
       )}
@@ -139,7 +161,9 @@ export function SetupScreen({ engine, onDone }: SetupScreenProps) {
         <RegionInput
           onRegion={(region) =>
             work('Trying the key', { type: 'start' }, () =>
-              useKeys(engine, { bedrock: step.key }, region),
+              step.key === undefined
+                ? useAwsEnvironment(engine, region)
+                : useKeys(engine, { bedrock: step.key }, region),
             )
           }
           onLeave={() => go({ type: 'start' })}

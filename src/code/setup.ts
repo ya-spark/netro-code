@@ -26,6 +26,8 @@ interface Saved {
   ollama?: string;
   /** Where AWS Bedrock is used, if a key for it is saved. */
   region?: string;
+  /** AWS Bedrock uses the AWS keys in the environment variables. They are never saved. */
+  awsEnvironment?: boolean;
   keys: Record<string, string>;
   servers?: Server[];
 }
@@ -73,6 +75,10 @@ export class Setup {
     return this.saved.region;
   }
 
+  get usesAwsEnvironment(): boolean {
+    return this.saved.awsEnvironment === true;
+  }
+
   get servers(): Server[] {
     return this.saved.servers ?? [];
   }
@@ -100,6 +106,7 @@ export class Setup {
     model?: ModelChoice;
     ollama?: string;
     region?: string;
+    awsEnvironment?: boolean;
     keys?: Record<string, string>;
     /** Keys to forget. */
     forget?: string[];
@@ -124,6 +131,7 @@ export class Setup {
       ...(change.model && { model: modelName(change.model) }),
       ...(change.ollama !== undefined && { ollama: change.ollama }),
       ...(change.region !== undefined && { region: change.region }),
+      ...(change.awsEnvironment !== undefined && { awsEnvironment: change.awsEnvironment }),
       ...(change.servers && { servers: change.servers }),
       keys,
     };
@@ -160,7 +168,8 @@ export async function useKeys(
     const key = keys[id]?.trim();
     if (!key) continue;
     try {
-      await engine.set(id, { apiKey: key, ...(id === 'bedrock' && region && { region }) });
+      const aws = id === 'bedrock' && { fromEnvironment: false, ...(region && { region }) };
+      await engine.set(id, { apiKey: key, ...aws });
       const found = await suggested(engine.runtime, id);
       model ??= found;
       working[id] = key;
@@ -175,8 +184,19 @@ export async function useKeys(
     await Setup.read(homeOf(engine.project))
   ).save({
     ...{ model, keys: working },
-    ...(working['bedrock'] && region && { region }),
+    ...(working['bedrock'] && { awsEnvironment: false, ...(region && { region }) }),
   });
+  return model;
+}
+
+/** Uses the AWS keys of the environment, each time as they are then. Without a region, that too. */
+export async function useAwsEnvironment(engine: Engine, region = ''): Promise<ModelChoice> {
+  await engine.set('bedrock', { fromEnvironment: true, region });
+  const model = await suggested(engine.runtime, 'bedrock');
+  await engine.useModel(model);
+  await (
+    await Setup.read(homeOf(engine.project))
+  ).save({ model, region, awsEnvironment: true, forget: ['bedrock'] });
   return model;
 }
 
