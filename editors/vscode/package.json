@@ -66,6 +66,12 @@
         "command": "netro.setup",
         "title": "Choose an AI Model",
         "category": "Netro Code"
+      },
+      {
+        "command": "netro.usage",
+        "title": "Tokens and Cost",
+        "category": "Netro Code",
+        "icon": "$(graph)"
       }
     ],
     "menus": {
@@ -79,6 +85,11 @@
           "command": "netro.openChat",
           "when": "view == netro.chat",
           "group": "navigation@2"
+        },
+        {
+          "command": "netro.usage",
+          "when": "view == netro.chat",
+          "group": "navigation@3"
         }
       ],
       "editor/context": [

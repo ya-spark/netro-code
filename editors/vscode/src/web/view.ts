@@ -1,6 +1,7 @@
 import MarkdownIt from 'markdown-it';
 import type { Item, Shown } from '../chat.js';
 import type { Wish } from '../talk.js';
+import { make } from './make.js';
 
 declare function acquireVsCodeApi(): {
   postMessage(wish: Wish): void;
@@ -12,27 +13,16 @@ const vscode = acquireVsCodeApi();
 // An answer cannot bring its own HTML or pictures.
 const markdown = new MarkdownIt({ html: false, linkify: false }).disable('image');
 
-type Part = Node | string | false | undefined;
-
-function make<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  about: Partial<HTMLElementTagNameMap[K]> = {},
-  ...parts: Part[]
-): HTMLElementTagNameMap[K] {
-  const element = Object.assign(document.createElement(tag), about);
-  element.append(...parts.filter((part) => part !== undefined && part !== false));
-  return element;
-}
-
 const list = make('div', { id: 'items', role: 'log' });
 const about = make('div', { id: 'about' });
 const box = make('textarea', { id: 'box', rows: 3, placeholder: 'What should be done?' });
 box.setAttribute('aria-label', 'Message');
 const go = make('button', { id: 'go', type: 'submit' }, 'Send');
 const choices = make('div', { id: 'choices' });
-const used = make('div', {
-  id: 'used',
-  title: 'What this chat has used. The cost is an estimate. Write /usage for more.',
+const used = make('button', {
+  ...{ id: 'used', type: 'button', className: 'link', hidden: true },
+  title: 'Show the tokens and the cost by time, AI model and chat',
+  onclick: () => vscode.postMessage({ type: 'usage' }),
 });
 const names = make('ul', { id: 'commands', hidden: true });
 const form = make(
@@ -240,7 +230,8 @@ window.addEventListener('message', ({ data }: MessageEvent<Shown>) => {
   drawItems(shown);
   drawAbout(shown);
   drawChoices(shown.choices);
-  used.textContent = shown.used && `This chat: ${shown.used}`;
+  used.textContent = `This chat: ${shown.used}`;
+  used.hidden = shown.used === '';
   drawCommands();
   drawGo();
 });

@@ -100,6 +100,10 @@ test('a change waits for a yes, and can be looked at', async () => {
   expect(commands.map(({ name }) => name)).toContain('undo');
   expect(ai.requests[0]!.messages.at(-1)!.content).toMatch(/This is about .*a\.txt, lines 1 to 1/);
   await vi.waitFor(() => expect(one.shown.used).toMatch(/^\d+ tokens in, \d+ out, \$0\.00$/));
+  const { spent, now } = await one.usage();
+  expect(spent.length).toBeGreaterThanOrEqual(3);
+  expect(spent[0]).toMatchObject({ model: 'ollama/fake', chatId: now, input: 5, cost: 0 });
+  expect(Date.parse(spent[0]!.at)).toBeGreaterThan(Date.now() - 60_000);
 });
 
 test('stopping allows nothing, and the next message works', async () => {

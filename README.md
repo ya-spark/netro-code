@@ -28,7 +28,7 @@ In a script it does one task and ends: `netro code --mode auto --json "Fix the f
 
 On Linux and Mac, commands run in a sandbox: they change files only in the project, and reach only the places that libraries come from. They can read your git repo but not change it, and cannot read the usual places for keys and passwords in your home folder. On a Mac nobody has tried the sandbox yet. On Linux it needs two programs: `sudo apt-get install bubblewrap socat`. On Windows there is no sandbox yet, and you see each command first.
 
-**What it uses.** The tokens and the estimated cost of a chat are always in sight, and `/usage` adds today and the whole project, for each AI model. The bill of your AI provider is what counts.
+**What it uses.** The tokens and the estimated cost of a chat are always in sight, and `/usage` adds today and the whole project, for each AI model. In VS Code, a click on it opens a window with a chart, and filters for the time, the AI model and the chat. The bill of your AI provider is what counts.
 
 **What it keeps.** Everything is in `.netro-code` in your home folder: chats, memory, rules, copies of files from before each change, and your keys, encrypted. Nothing is written into your projects, and no usage data is collected.
 

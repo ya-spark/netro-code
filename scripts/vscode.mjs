@@ -32,8 +32,8 @@ const made = await Promise.all([
   }),
   build({
     ...both,
-    entryPoints: ['src/web/view.ts'],
-    outfile: 'out/view.js',
+    entryPoints: ['src/web/view.ts', 'src/web/usage.ts'],
+    outdir: 'out',
     format: 'iife',
     target: 'chrome140',
   }),
@@ -44,7 +44,9 @@ const used = made
   .map((path) => relative(root, join(place, path)));
 await Promise.all([
   writeFile(join(place, 'out/LIBRARIES.txt'), await licences(used, 'This extension')),
-  cp(join(place, 'src/web/view.css'), join(place, 'out/view.css')),
+  ...['view.css', 'usage.css'].map((name) =>
+    cp(join(place, 'src/web', name), join(place, 'out', name)),
+  ),
   cp(join(root, 'LICENSE'), join(place, 'LICENSE')),
 ]);
 await mkdir(join(file, '..'), { recursive: true });

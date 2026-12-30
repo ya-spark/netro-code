@@ -8,4 +8,6 @@ A coding assistant that works in your own code, and asks before it changes anyth
 
 It shows each step and the answer as they come. Before it changes a file, the change opens next to your code, and the chat asks whether to allow it. To ask about some lines, select them and choose "Add to Netro Code Chat" from the menu of the right mouse button.
 
+Under the box is what the chat has used. Click it for the tokens and the estimated cost of the whole project, by time, AI model and chat.
+
 If VS Code does not find the program, put its whole path into the setting `netro.command`.
