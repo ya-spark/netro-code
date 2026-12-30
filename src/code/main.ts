@@ -8,7 +8,7 @@ import { type Mode, modes } from './mode.js';
 import { providers } from './models.js';
 import { openWith } from './open.js';
 import { Problem } from './problem.js';
-import { homeFolder, isTrusted, type Project, projectAt, trust } from './project.js';
+import { homeFolder, isTrusted, knownProjects, type Project, projectAt, trust } from './project.js';
 import { closeSandbox } from './sandbox.js';
 import { homeOf } from './setup.js';
 import { aboutUpdate, program } from './update.js';
@@ -39,6 +39,8 @@ In a script, or with --print, it does one task without the screen, prints the an
 It ends with 0 if it is done, 1 if something went wrong, and 2 if it needs you.
 
   --acp             Talks to an editor, such as Zed, over the Agent Client Protocol
+  --projects        Prints the projects that you trust as JSON, for other programs
+
 The first time, it asks for an AI key or a model on your own computer. It also finds a key in
 ${providers.flatMap(({ variable }) => variable ?? []).join(', ')}, and a model in NETRO_CODE_MODEL.
 
@@ -51,8 +53,15 @@ export async function code(words: string[]): Promise<number> {
   try {
     const { values, positionals } = read(words);
     const hasScreen = process.stdin.isTTY && process.stdout.isTTY && !values.print && !values.json;
-    if (values.help || (positionals.length === 0 && !hasScreen && !values.acp)) {
+    if (
+      values.help ||
+      (positionals.length === 0 && !hasScreen && !values.acp && !values.projects)
+    ) {
       console.log(help);
+      return 0;
+    }
+    if (values.projects) {
+      console.log(JSON.stringify(await knownProjects(), null, 2));
       return 0;
     }
     if (values.acp && !values.setup) return await serve();
@@ -172,6 +181,7 @@ function read(words: string[]) {
         print: { type: 'boolean', short: 'p' },
         json: { type: 'boolean' },
         acp: { type: 'boolean' },
+        projects: { type: 'boolean' },
         setup: { type: 'boolean' },
         mode: { type: 'string' },
         chat: { type: 'string' },

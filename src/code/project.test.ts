@@ -1,9 +1,9 @@
-import { mkdir, readdir, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { read, say, type Workshop, workshop } from '../testing/engine.js';
-import { isTrusted, projectAt } from './project.js';
+import { isTrusted, knownProjects, projectAt } from './project.js';
 
 let shop: Workshop;
 beforeEach(async () => (shop = await workshop()));
@@ -25,6 +25,7 @@ test('the whole repo is the project, and a folder without git is one too', async
     root: join(shop.root, 'plain/src'),
     git: false,
   });
+  await expect(projectAt(join(shop.root, 'nowhere'), home)).rejects.toThrow('There is no folder');
   await expect(projectAt(homedir(), home)).rejects.toThrow('all of your files');
   await expect(projectAt(home, home)).rejects.toThrow('data of Netro Code');
 });
@@ -36,6 +37,24 @@ test('trust is for one folder', async () => {
   expect(await isTrusted(await projectAt(join(shop.root, 'other'), join(shop.root, 'home')))).toBe(
     false,
   );
+});
+
+test('the projects that are trusted are known, the last one used first', async () => {
+  const home = join(shop.root, 'home');
+  expect(await knownProjects(join(shop.root, 'nowhere'))).toEqual([]);
+  const old = await shop.project('old');
+  await (await shop.start(old)).close();
+  await utimes(join(old.data, 'open.db'), 1, 1);
+  const gone = await shop.project('gone');
+  await rm(gone.root, { recursive: true });
+  await mkdir(join(shop.root, 'other'));
+  await projectAt(join(shop.root, 'other'), home);
+  const app = await shop.project('app');
+  await (await shop.start(app)).close();
+  const both = [app, old].map(({ name, root }) => ({ name, root }));
+  expect(await knownProjects(home)).toEqual(both);
+  await (await shop.start(old)).close();
+  expect(await knownProjects(home)).toEqual(both.reverse());
 });
 
 test('the rules in AGENTS.md are known from the start, and those of a folder once it is used', async () => {

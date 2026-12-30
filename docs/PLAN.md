@@ -11,7 +11,7 @@ Last updated: 29 December 2026. The first version is being built.
 - The command is `netro code`. `netro` is one command for all of Netro, so other parts can be added to it later.
 - The agent framework is the user's choice, starting with LangGraph. Netroflow comes later, and nothing depends on it.
 - The runtime has a repo of its own, [`netro-runtime`](https://github.com/ya-spark/netro-runtime). Netro Assistant, Netro Agents and Netro Code share it. `netrobot` already uses it as packages.
-- Netro Code is private and proprietary. Code that only coding needs stays in this repo, and never goes into `netrobot`, which is public.
+- Netro Code is proprietary. Its repo has been public since 30 December 2026. Code that only coding needs stays in this repo, and never goes into `netrobot`, which is open source.
 - The runtime's changes for coding are done, so building can start.
 - It starts in Ask mode, which asks before each change and command.
 - It works on Windows from the start. In Auto mode there, it still asks before commands that no rule allows, until the Windows sandbox is reliable.

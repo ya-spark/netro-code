@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Problem } from './problem.js';
@@ -18,5 +18,7 @@ export function lock(folder: string): () => void {
     if ((error as { errcode?: number }).errcode !== 5) throw error;
     throw new Problem('Netro Code is already open in this project, in another window.');
   }
+  // The time says when the project was used last.
+  utimesSync(join(folder, 'open.db'), new Date(), new Date());
   return () => db.close();
 }

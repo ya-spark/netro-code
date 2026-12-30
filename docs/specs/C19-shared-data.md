@@ -26,7 +26,7 @@ Netro Code uses the keys and tools that you have already set up for the rest of 
 
 - NetroBot and Netro Code keep their own databases. Two programs that run tasks from one database would both pick up the same task.
 - NetroBot does not offer its gateway to other programs yet. `netro-gateway` can (G11), and NetroBot needs a screen for the keys. Until then, add the same servers here.
-- The list of projects comes with C21, which is the first to need it.
+- `netro code --projects` prints the list of projects for other programs. It came with C21, the first to need it.
 
 ## Not in this item
 

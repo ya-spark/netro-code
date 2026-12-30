@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { Problem } from './problem.js';
@@ -24,7 +24,10 @@ export interface Project {
 
 /** The project that a folder is in: the whole git repo, or the folder itself without one. */
 export async function projectAt(folder: string, home = homeFolder()): Promise<Project> {
-  const start = await realpath(folder);
+  const start = await realpath(folder).catch(() => undefined);
+  if (!start || !(await stat(start)).isDirectory()) {
+    throw new Problem(`There is no folder ${folder}.`);
+  }
   const own = await realpath(homedir()).catch(() => homedir());
   let root = start;
   let git = false;
@@ -62,6 +65,36 @@ export async function isTrusted(project: Project): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Every project that the person trusts and that is still there, the last one used first. */
+export async function knownProjects(
+  home = homeFolder(),
+): Promise<{ name: string; root: string }[]> {
+  const folder = join(home, 'projects');
+  const found = await Promise.all(
+    (await readdir(folder).catch(() => [])).map(async (name) => {
+      const data = join(folder, name);
+      try {
+        const known = JSON.parse(await readFile(join(data, 'project.json'), 'utf8')) as {
+          root?: unknown;
+          trusted?: unknown;
+        };
+        const { root } = known;
+        if (known.trusted !== true || typeof root !== 'string') return [];
+        if (!(await stat(root)).isDirectory()) return [];
+        // Written each time that the project is opened.
+        const { mtimeMs } = await stat(join(data, 'open.db')).catch(() => stat(data));
+        return [{ name: basename(root) || root, root, at: mtimeMs }];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return found
+    .flat()
+    .sort((a, b) => b.at - a.at)
+    .map(({ name, root }) => ({ name, root }));
 }
 
 export async function trust(project: Project): Promise<void> {
