@@ -46,6 +46,10 @@ Other editors that speak the [Agent Client Protocol](https://agentclientprotocol
 }
 ```
 
+## In NetroBot
+
+[NetroBot](https://github.com/ya-spark/netrobot) on the same computer finds it by itself. **Code** in its menu shows your projects and chats, and lets you ask for changes and allow them there. Its agents can also give Netro Code a task, once you add **Netro Code** to their gateway.
+
 ## Work on it
 
 `npm run check` builds it, and runs the lint rules and tests. The tests use a pretend AI model, so they cost nothing.

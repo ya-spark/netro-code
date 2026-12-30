@@ -51,9 +51,9 @@ The same Netro Code, inside an editor.
 
 | Item | What it adds | Repo | Needs | Status |
 | --- | --- | --- | --- | --- |
-| [C19 Shared data](docs/specs/C19-shared-data.md) | NetroBot and Netro Code use the same keys and gateway safely. Projects come with C21 | netro-code | C05 | Done |
-| C20 Work from Netro Assistant | NetroBot calls Netro Code with a task, shows its approvals and brings back the result | netrobot | C13, C17 | Built. Waits until Netro Code may be named in the public `netrobot` |
-| C21 Code section in the app | Projects, chats and reviewing changes in the Netro app. With `netrobot` | both | C08, C19 | Queued, for the same reason |
+| [C19 Shared data](docs/specs/C19-shared-data.md) | NetroBot and Netro Code use the same keys and gateway safely | netro-code | C05 | Done |
+| [C20 Work from Netro Assistant](docs/specs/C20-work-from-netro-assistant.md) | NetroBot calls Netro Code with a task, shows its approvals and brings back the result | netrobot | C13, C17 | Done |
+| [C21 Code section in the app](docs/specs/C21-code-section-in-the-app.md) | Projects, chats and reviewing changes in the NetroBot app | both | C08, C19 | Done |
 
 ## Later
 
