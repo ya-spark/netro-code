@@ -30,6 +30,10 @@ const box = make('textarea', { id: 'box', rows: 3, placeholder: 'What should be 
 box.setAttribute('aria-label', 'Message');
 const go = make('button', { id: 'go', type: 'submit' }, 'Send');
 const choices = make('div', { id: 'choices' });
+const used = make('div', {
+  id: 'used',
+  title: 'What this chat has used. The cost is an estimate. Write /usage for more.',
+});
 const names = make('ul', { id: 'commands', hidden: true });
 const form = make(
   'form',
@@ -38,6 +42,7 @@ const form = make(
   about,
   box,
   make('div', { id: 'bar' }, choices, go),
+  used,
 );
 document.body.append(list, form);
 
@@ -235,6 +240,7 @@ window.addEventListener('message', ({ data }: MessageEvent<Shown>) => {
   drawItems(shown);
   drawAbout(shown);
   drawChoices(shown.choices);
+  used.textContent = shown.used && `This chat: ${shown.used}`;
   drawCommands();
   drawGo();
 });

@@ -7,7 +7,7 @@ import { type ModelChoice, modelName } from '../models.js';
 import { type Mode, modes } from '../mode.js';
 import { messageOf } from '../problem.js';
 import type { Changed } from '../review.js';
-import { dollars, type Line, linesOf } from '../words.js';
+import { type Line, linesOf, usedText } from '../words.js';
 import { Approval, type Reply } from './approval.js';
 import { Choice, type Option } from './choice.js';
 import { type Desk, isCommand, runCommand } from './commands.js';
@@ -191,7 +191,6 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
     if (text !== undefined) chat.current!.send(text).catch(problem);
   };
 
-  const cost = now.cost.total === 0 && now.cost.all ? '$0.00' : dollars(now.cost.total);
   return (
     <>
       <Static items={shown.current}>
@@ -248,8 +247,10 @@ export function App({ engine, chatId, first, needsSetup = false, news }: AppProp
           />
         )}
         <Text dimColor wrap="truncate">
-          {modes[engine.mode].name} mode | {model} | {cost}
-          {!now.cost.all && ' and more, as a price is not known'} | {engine.project.name}
+          {modes[engine.mode].name} mode | {model} |{' '}
+          {now.cost.input === 0 ? '$0.00' : usedText(now.cost)}
+          {' | '}
+          {engine.project.name}
         </Text>
       </Box>
     </>

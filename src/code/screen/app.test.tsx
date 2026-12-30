@@ -64,6 +64,12 @@ test('a chat, with steps, an approval, details, and always the mode, the model a
   await sees(screen, /Read c.txt\n\s+three/);
   await type(screen, '/changes');
   await sees(screen, 'a.txt  changed  +1 -1');
+  expect(screen.text()).toMatch(/ollama\/fake \| \d+ tokens in, \d+ out, \$0\.00 \| app/);
+  await type(screen, '/usage');
+  await sees(
+    screen,
+    /This chat +\d+ tokens in[^]*Today +\d+ tokens in[^]*ollama\/fake +\d+ tokens in/,
+  );
   for (const line of screen.text().split('\n')) expect(line.length).toBeLessThanOrEqual(80);
 });
 

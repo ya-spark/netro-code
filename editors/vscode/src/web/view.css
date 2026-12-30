@@ -177,3 +177,13 @@ select {
   max-height: 200px;
   overflow-y: auto;
 }
+
+#used {
+  margin-top: 4px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+#used:empty {
+  display: none;
+}

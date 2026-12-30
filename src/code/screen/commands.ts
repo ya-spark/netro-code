@@ -8,7 +8,7 @@ import { mostSteps } from '../engine.js';
 import { serverOf } from '../servers.js';
 import { homeOf, Setup, usableModels } from '../setup.js';
 import { type Changed, changesOf, type Kept, listOf } from '../review.js';
-import { dollars, files, plain } from '../words.js';
+import { dollars, files, plain, usedText } from '../words.js';
 import type { Option } from './choice.js';
 
 /** What a command may do with the screen. */
@@ -343,6 +343,31 @@ export const commands: Record<string, Command> = {
       note(
         desk,
         `A task stops to ask after ${steps} steps${cost === null ? ', whatever it costs' : ` or ${dollars(cost)}, whichever comes first`}.`,
+      );
+    },
+  },
+  usage: {
+    about: 'Shows the tokens and the cost of this chat, and of this project',
+    async run(desk) {
+      const { engine, id } = desk.chat;
+      const [{ today, all, models }, chat] = [
+        await engine.usage(),
+        id === undefined ? undefined : await engine.cost(id),
+      ];
+      const whole = (count: number) => count.toLocaleString('en-US');
+      const rows: [string, string][] = [
+        ...(chat ? [['This chat', usedText(chat, whole)] as [string, string]] : []),
+        ['Today', usedText(today, whole)],
+        ['This project', usedText(all, whole)],
+        ...models.map(({ name, used }): [string, string] => [name, usedText(used, whole)]),
+      ];
+      const width = Math.max(...rows.map(([name]) => name.length)) + 2;
+      note(
+        desk,
+        [
+          'The cost is an estimate. The bill of your AI provider is what counts.',
+          ...rows.map(([name, text]) => `  ${name.padEnd(width)}${text}`),
+        ].join('\n'),
       );
     },
   },
