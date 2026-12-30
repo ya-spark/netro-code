@@ -21,12 +21,18 @@ export async function openWith(project: Project, given?: string): Promise<Opened
     const setup = await Setup.read(homeOf(project));
     const withKey: string[] = [];
     for (const { id, variable } of providers) {
+      if (id === 'bedrock' && setup.usesAwsEnvironment) {
+        await engine.set(id, { fromEnvironment: true, region: setup.region ?? '' });
+        withKey.push(id);
+        continue;
+      }
       const outside = variable && process.env[variable];
       const key = outside || setup.keyOf(id);
       if (!key) continue;
       // A key of AWS can be for one region only, so the two stay together.
       const region = outside ? awsRegion() : (setup.region ?? awsRegion());
-      await engine.set(id, { apiKey: key, ...(id === 'bedrock' && region && { region }) });
+      const aws = id === 'bedrock' && { fromEnvironment: false, ...(region && { region }) };
+      await engine.set(id, { apiKey: key, ...aws });
       withKey.push(id);
     }
     const address = process.env['OLLAMA_HOST'] || setup.ollama;
