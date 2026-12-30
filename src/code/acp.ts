@@ -29,6 +29,7 @@ import type { Opened } from './open.js';
 import { messageOf, Problem } from './problem.js';
 import { isTrusted, type Project, projectAt, trust } from './project.js';
 import { usableModels } from './setup.js';
+import { usageMethod } from './spent.js';
 import { commands, type Desk, isCommand, runCommand } from './screen/commands.js';
 import { linesOf, type ToolStep, usedText } from './words.js';
 
@@ -127,6 +128,12 @@ export class AcpServer {
               })),
           };
         }),
+      )
+      .onRequest(
+        usageMethod,
+        (params) => ({ cwd: String((params as { cwd?: unknown } | null)?.cwd) }),
+        ({ params }) =>
+          said(async () => ({ spent: await (await this.work(params.cwd)).engine.spent() })),
       )
       .onRequest(methods.agent.session.close, async ({ params }) => {
         await this.sessions.get(params.sessionId)?.cancel();

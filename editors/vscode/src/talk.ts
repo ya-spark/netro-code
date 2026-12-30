@@ -1,10 +1,11 @@
 import type { ContentBlock, SessionUpdate } from '@agentclientprotocol/sdk';
+import type { Spent } from '../../../src/code/spent.js';
 import { type Change, Chat, choicesIn, type Shown } from './chat.js';
 import { isSetupNeeded, Program, type ProgramOptions } from './program.js';
 
 /** What the view asks for. */
 export type Wish =
-  | { type: 'ready' | 'stop' | 'setup' | 'new' }
+  | { type: 'ready' | 'stop' | 'setup' | 'new' | 'usage' }
   | { type: 'send'; text: string }
   | { type: 'answer'; question: number; id: string }
   | { type: 'choose'; id: string; value: string }
@@ -139,6 +140,12 @@ export class Talk {
 
   async earlier() {
     return (await this.start()).earlier();
+  }
+
+  /** What each request in this project used, and which chat is open. */
+  async usage(): Promise<{ spent: Spent[]; now: string | undefined }> {
+    const spent = await (await this.start()).spent();
+    return { spent, now: this.id };
   }
 
   attach(one: Attached): void {

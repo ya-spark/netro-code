@@ -179,11 +179,11 @@ select {
 }
 
 #used {
-  margin-top: 4px;
+  margin-top: 6px;
+  text-align: left;
   color: var(--vscode-descriptionForeground);
   font-size: 0.9em;
 }
-
-#used:empty {
-  display: none;
+#used:hover {
+  color: var(--vscode-textLink-foreground);
 }

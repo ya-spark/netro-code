@@ -10,6 +10,7 @@ import {
   type SessionInfo,
   type SessionUpdate,
 } from '@agentclientprotocol/sdk';
+import { type Spent, usageMethod } from '../../../src/code/spent.js';
 
 export interface ProgramOptions {
   /** Such as "netro". */
@@ -116,6 +117,17 @@ export class Program {
       cwd: this.folder,
     });
     return sessions;
+  }
+
+  /** Each request to an AI model in this project. */
+  async spent(): Promise<Spent[]> {
+    const { spent } = await this.connection.agent
+      .request<{ spent: Spent[] }>(usageMethod, { cwd: this.folder })
+      .catch((error: unknown) => {
+        if ((error as { code?: unknown }).code !== -32_601) throw error;
+        throw new Error('This needs a newer Netro. Update the program, and then reload VS Code.');
+      });
+    return spent;
   }
 
   send(sessionId: string, prompt: ContentBlock[]) {

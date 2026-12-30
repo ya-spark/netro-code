@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import type { Change } from './chat.js';
 import { Talk, type Wish } from './talk.js';
+import type { Usage } from './usage.js';
 
 const scheme = 'netro-change';
 
@@ -52,11 +53,36 @@ class Changes implements vscode.TextDocumentContentProvider {
 
 const proposed = 'proposed change';
 
+/** Puts one of our pages into its place in VS Code. */
+function fill(webview: vscode.Webview, extension: vscode.Uri, page: string, title: string): void {
+  const media = vscode.Uri.joinPath(extension, 'out');
+  webview.options = { enableScripts: true, localResourceRoots: [media] };
+  const file = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(media, name));
+  const nonce = randomBytes(16).toString('hex');
+  // No pictures and no connections, so that an answer cannot send anything anywhere.
+  const allowed = `default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'`;
+  webview.html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="${allowed}" />
+    <link rel="stylesheet" href="${file(`${page}.css`)}" />
+    <title>${title}</title>
+  </head>
+  <body>
+    <script nonce="${nonce}" src="${file(`${page}.js`)}"></script>
+  </body>
+</html>`;
+}
+
 class ChatView implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private talk: Talk | undefined;
   private folder: vscode.WorkspaceFolder | undefined;
   private timer: NodeJS.Timeout | undefined;
+  /** The window for tokens and cost, and what it was last made from. */
+  private usage: vscode.WebviewPanel | undefined;
+  private used = '';
 
   constructor(
     private readonly extension: vscode.Uri,
@@ -65,24 +91,7 @@ class ChatView implements vscode.WebviewViewProvider {
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    const media = vscode.Uri.joinPath(this.extension, 'out');
-    view.webview.options = { enableScripts: true, localResourceRoots: [media] };
-    const file = (name: string) => view.webview.asWebviewUri(vscode.Uri.joinPath(media, name));
-    const nonce = randomBytes(16).toString('hex');
-    // No pictures and no connections, so that an answer cannot send anything anywhere.
-    const allowed = `default-src 'none'; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}'`;
-    view.webview.html = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="${allowed}" />
-    <link rel="stylesheet" href="${file('view.css')}" />
-    <title>Netro Code</title>
-  </head>
-  <body>
-    <script nonce="${nonce}" src="${file('view.js')}"></script>
-  </body>
-</html>`;
+    fill(view.webview, this.extension, 'view', 'Netro Code');
     view.webview.onDidReceiveMessage((wish: Wish) => void this.wish(wish));
     view.onDidDispose(() => (this.view = undefined));
   }
@@ -91,7 +100,10 @@ class ChatView implements vscode.WebviewViewProvider {
     // An answer comes in many small parts.
     this.timer ??= setTimeout(() => {
       this.timer = undefined;
-      if (this.talk) void this.view?.webview.postMessage(this.talk.shown);
+      if (!this.talk) return;
+      const { shown } = this.talk;
+      void this.view?.webview.postMessage(shown);
+      if (this.usage && shown.used !== this.used) void this.showUsage();
     }, 40);
   }
 
@@ -102,6 +114,7 @@ class ChatView implements vscode.WebviewViewProvider {
       return this.show();
     }
     if (wish.type === 'new') return this.newChat();
+    if (wish.type === 'usage') return this.openUsage();
     const { talk } = this;
     if (!talk) return;
     if (wish.type === 'send') await talk.send(wish.text);
@@ -201,6 +214,39 @@ class ChatView implements vscode.WebviewViewProvider {
       });
   }
 
+  /** The tokens and the cost of this project, in a window of its own. */
+  async openUsage(): Promise<void> {
+    if (this.usage) return this.usage.reveal();
+    if (!this.talk && !(await this.begin())) return;
+    const title = 'Tokens and Cost';
+    const panel = vscode.window.createWebviewPanel('netro.usage', title, vscode.ViewColumn.Active);
+    this.usage = panel;
+    panel.iconPath = new vscode.ThemeIcon('graph');
+    panel.onDidDispose(() => (this.usage = undefined));
+    panel.webview.onDidReceiveMessage(() => void this.showUsage());
+    fill(panel.webview, this.extension, 'usage', title);
+    try {
+      await vscode.commands.executeCommand('workbench.action.moveEditorToNewWindow');
+    } catch {
+      // Where there can be no other window, it stays a tab.
+    }
+  }
+
+  private async showUsage(): Promise<void> {
+    const { talk, folder } = this;
+    if (!talk || !folder) return;
+    this.used = talk.shown.used;
+    const project = folder.name;
+    const usage: Usage = await talk.usage().then(
+      (found) => ({ project, ...found }),
+      (error: unknown) => ({
+        ...{ project, spent: [] },
+        problem: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    void this.usage?.webview.postMessage(usage);
+  }
+
   /** The setup asks for a key, so it is in a terminal and not here. */
   setup(): void {
     const command = vscode.workspace.getConfiguration('netro').get<string>('command') || 'netro';
@@ -242,6 +288,7 @@ export function activate(context: vscode.ExtensionContext): void {
     on('openChat', () => chat.openChat()),
     on('addSelection', () => chat.addSelection()),
     on('setup', () => chat.setup()),
+    on('usage', () => chat.openUsage()),
   );
 }
 

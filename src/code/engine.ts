@@ -38,6 +38,7 @@ import { codeId, searchWords, withSearch } from './search.js';
 import { Sandbox, siteOf } from './sandbox.js';
 import { fromOthers, Servers } from './servers.js';
 import { homeOf, Setup } from './setup.js';
+import type { Spent } from './spent.js';
 import { databaseSteps, type Step, Steps } from './steps.js';
 
 // Its warnings are for programmers, and would appear in the middle of an answer.
@@ -478,6 +479,22 @@ export class Engine {
         used: usedIn(rows.filter((row) => modelName(row) === name)),
       })),
     };
+  }
+
+  /** Each request to an AI model in this project, the oldest first. */
+  async spent(): Promise<Spent[]> {
+    const rows = await this.runtime.db
+      .selectFrom('usage')
+      .leftJoin('jobs', 'jobs.id', 'usage.jobId')
+      .leftJoin('chats', 'chats.id', 'jobs.chatId')
+      .select(['usage.at', 'usage.pluginId', 'usage.model', 'usage.cost'])
+      .select(['usage.inputTokens', 'usage.outputTokens', 'jobs.chatId', 'chats.title'])
+      .orderBy('usage.at')
+      .execute();
+    return rows.map((row) => ({
+      ...{ at: row.at, model: modelName(row), chatId: row.chatId ?? '', chat: row.title ?? 'Chat' },
+      ...{ input: row.inputTokens, output: row.outputTokens, cost: row.cost },
+    }));
   }
 
   /** How much of what the AI model can read at once the last message took. */
