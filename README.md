@@ -20,7 +20,7 @@ Then go to a project of yours, and start it:
 netro code
 ```
 
-The first time, it asks for one thing: a key for Claude, OpenAI or Gemini, or a model on your own computer with [Ollama](https://ollama.com), which is free and works without the internet. It also finds a key in `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `GEMINI_API_KEY`. If NetroBot is on the same computer, it offers to copy its keys.
+The first time, it asks for one thing: a key for Claude, OpenAI, Gemini or AWS Bedrock, or a model on your own computer with [Ollama](https://ollama.com), which is free and works without the internet. It also finds a key in `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `AWS_BEARER_TOKEN_BEDROCK`. For Bedrock, that is a long-term API key from the Bedrock console, not an access key of AWS. It offers the Claude and Llama models there. If NetroBot is on the same computer, it offers to copy its keys.
 
 It asks before it changes a file or runs a command. `/plan` makes it only read. `/auto` lets it work on its own in the project, and `/review` goes through what it changed. `/undo` goes back. `/github` lets it open pull requests and read issues. `/servers` adds tools from MCP servers. `/help` shows the rest.
 

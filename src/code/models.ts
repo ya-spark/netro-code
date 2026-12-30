@@ -31,8 +31,17 @@ export const providers: Provider[] = [
     page: 'platform.openai.com/api-keys',
   },
   { id: 'gemini', name: 'Gemini', variable: 'GEMINI_API_KEY', page: 'aistudio.google.com/apikey' },
+  {
+    id: 'bedrock',
+    name: 'AWS Bedrock',
+    variable: 'AWS_BEARER_TOKEN_BEDROCK',
+    page: 'console.aws.amazon.com/bedrock, under API keys',
+  },
   { id: 'ollama', name: 'Ollama' },
 ];
+
+/** The AWS region that is set for other programs too. */
+export const awsRegion = () => process.env['AWS_REGION'] || process.env['AWS_DEFAULT_REGION'];
 
 /** Reads "claude/claude-sonnet-5-6". A model's own name can have a "/" too. */
 export function modelChoice(given: string): ModelChoice {

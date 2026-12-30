@@ -10,6 +10,7 @@ export const used = [
   'models-claude',
   'models-openai',
   'models-gemini',
+  'models-bedrock',
   'models-ollama',
   'memory-builtin',
   'gateways-builtin',

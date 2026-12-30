@@ -39,6 +39,7 @@
     "@netro-runtime/plugin-framework-langgraph": "file:vendor/netro-runtime-plugin-framework-langgraph-0.1.0.tgz",
     "@netro-runtime/plugin-gateways-builtin": "file:vendor/netro-runtime-plugin-gateways-builtin-0.1.0.tgz",
     "@netro-runtime/plugin-memory-builtin": "file:vendor/netro-runtime-plugin-memory-builtin-0.1.0.tgz",
+    "@netro-runtime/plugin-models-bedrock": "file:vendor/netro-runtime-plugin-models-bedrock-0.1.0.tgz",
     "@netro-runtime/plugin-models-claude": "file:vendor/netro-runtime-plugin-models-claude-0.1.0.tgz",
     "@netro-runtime/plugin-models-gemini": "file:vendor/netro-runtime-plugin-models-gemini-0.1.0.tgz",
     "@netro-runtime/plugin-models-ollama": "file:vendor/netro-runtime-plugin-models-ollama-0.1.0.tgz",

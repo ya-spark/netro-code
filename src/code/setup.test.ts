@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { NetroRuntime, productFolder } from '@netro-runtime/core';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { type Workshop, workshop } from '../testing/engine.js';
-import { copyFromNetroBot, keysInNetroBot } from './netrobot.js';
+import { copyFromNetroBot, keysInNetroBot, regionInNetroBot } from './netrobot.js';
 import { plugins } from './plugins.js';
 import { Setup } from './setup.js';
 import { aboutUpdate, isNewer } from './update.js';
@@ -47,10 +47,14 @@ test('finds the keys of NetroBot, and only copies them when told to', async () =
     // Also while NetroBot runs.
     expect(await keysInNetroBot(root)).toEqual(['openai']);
     expect(await copyFromNetroBot(root)).toEqual({ openai: 'sk-of-the-bot' });
+    expect(regionInNetroBot(root)).toBeUndefined();
+    const aws = { apiKey: 'of-aws', region: 'eu-west-1' };
+    await runtime.saveSettings(runtime.ownerScope(), 'bedrock', aws);
+    expect(regionInNetroBot(root)).toBe('eu-west-1');
   } finally {
     await runtime.close();
   }
-  expect(await copyFromNetroBot(root)).toEqual({ openai: 'sk-of-the-bot' });
+  expect(await copyFromNetroBot(root)).toEqual({ openai: 'sk-of-the-bot', bedrock: 'of-aws' });
 });
 
 test('says that there is a new version, asks once a day, and is quiet without the internet', async () => {

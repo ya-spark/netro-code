@@ -1,5 +1,5 @@
 import { Engine } from './engine.js';
-import { type ModelChoice, modelChoice, providers, suggested } from './models.js';
+import { awsRegion, type ModelChoice, modelChoice, providers, suggested } from './models.js';
 import type { Project } from './project.js';
 import { homeOf, Setup } from './setup.js';
 
@@ -21,9 +21,12 @@ export async function openWith(project: Project, given?: string): Promise<Opened
     const setup = await Setup.read(homeOf(project));
     const withKey: string[] = [];
     for (const { id, variable } of providers) {
-      const key = (variable && process.env[variable]) || setup.keyOf(id);
+      const outside = variable && process.env[variable];
+      const key = outside || setup.keyOf(id);
       if (!key) continue;
-      await engine.set(id, { apiKey: key });
+      // A key of AWS can be for one region only, so the two stay together.
+      const region = outside ? awsRegion() : (setup.region ?? awsRegion());
+      await engine.set(id, { apiKey: key, ...(id === 'bedrock' && region && { region }) });
       withKey.push(id);
     }
     const address = process.env['OLLAMA_HOST'] || setup.ollama;

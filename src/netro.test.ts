@@ -36,6 +36,7 @@ function netro(words: string[], more: Record<string, string> = {}, input = '') {
     ANTHROPIC_API_KEY: '',
     OPENAI_API_KEY: '',
     GEMINI_API_KEY: '',
+    AWS_BEARER_TOKEN_BEDROCK: '',
     ...more,
   };
   return new Promise<{ exit: number | null; out: string; error: string }>((done, failed) => {
