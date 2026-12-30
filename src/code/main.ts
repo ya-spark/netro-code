@@ -42,7 +42,8 @@ It ends with 0 if it is done, 1 if something went wrong, and 2 if it needs you.
   --projects        Prints the projects that you trust as JSON, for other programs
 
 The first time, it asks for an AI key or a model on your own computer. It also finds a key in
-${providers.flatMap(({ variable }) => variable ?? []).join(', ')}, and a model in NETRO_CODE_MODEL.
+${providers.flatMap(({ variable }) => variable ?? []).join(', ')},
+and a model in NETRO_CODE_MODEL.
 
 What it keeps is in ${homeFolder()}, with a copy of files from before each change.
 To remove Netro Code: npm uninstall --global netro, and delete that folder. Your projects stay as

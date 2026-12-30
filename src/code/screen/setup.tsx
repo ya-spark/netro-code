@@ -2,8 +2,8 @@ import type { ModelInfo } from '@netro-runtime/contracts';
 import { Box, Text, useInput } from 'ink';
 import { useEffect, useRef, useState } from 'react';
 import type { Engine } from '../engine.js';
-import { modelName, type ModelChoice, type Provider, providers } from '../models.js';
-import { copyFromNetroBot, keysInNetroBot } from '../netrobot.js';
+import { awsRegion, modelName, type ModelChoice, type Provider, providers } from '../models.js';
+import { copyFromNetroBot, keysInNetroBot, regionInNetroBot } from '../netrobot.js';
 import { messageOf } from '../problem.js';
 import { localModels, useKeys, useLocal } from '../setup.js';
 import { plain } from '../words.js';
@@ -13,6 +13,7 @@ import { type Draft, Input } from './input.js';
 type Step =
   | { type: 'start' }
   | { type: 'key'; provider: Provider }
+  | { type: 'region'; key: string }
   | { type: 'wait'; text: string }
   | { type: 'local'; models: ModelInfo[] }
   | { type: 'no local' };
@@ -44,6 +45,20 @@ export function KeyInput({
       <Text>{text}</Text>
       <Text dimColor>It is kept encrypted on this computer, and no AI model gets to see it.</Text>
       <Input draft={draft} isActive isSecret hint="Your key" onSend={onKey} />
+    </>
+  );
+}
+
+function RegionInput({ onRegion, onLeave }: { onRegion(region: string): void; onLeave(): void }) {
+  const usual = awsRegion() ?? 'us-east-1';
+  const draft = useRef<Draft>({ text: usual, at: usual.length, keyAt: 0 });
+  useInput((_, key) => {
+    if (key.escape) onLeave();
+  });
+  return (
+    <>
+      <Text>Which AWS region should it use? Press Enter if this is right. Esc goes back.</Text>
+      <Input draft={draft} isActive hint="us-east-1" onSend={onRegion} />
     </>
   );
 }
@@ -101,7 +116,7 @@ export function SetupScreen({ engine, onDone }: SetupScreenProps) {
             if (id === undefined) return onDone(undefined);
             if (id === 'netrobot') {
               return work('Trying the keys', { type: 'start' }, async () =>
-                useKeys(engine, await copyFromNetroBot()),
+                useKeys(engine, await copyFromNetroBot(), regionInNetroBot()),
               );
             }
             if (id === 'ollama') return findLocal();
@@ -114,8 +129,19 @@ export function SetupScreen({ engine, onDone }: SetupScreenProps) {
           text={`Paste your key for ${step.provider.name}, and press Enter. You make one at ${step.provider.page}. Esc goes back.`}
           onKey={(key) => {
             const { id } = step.provider;
+            if (id === 'bedrock') return go({ type: 'region', key });
             work('Trying the key', step, () => useKeys(engine, { [id]: key }));
           }}
+          onLeave={() => go({ type: 'start' })}
+        />
+      )}
+      {step.type === 'region' && (
+        <RegionInput
+          onRegion={(region) =>
+            work('Trying the key', { type: 'start' }, () =>
+              useKeys(engine, { bedrock: step.key }, region),
+            )
+          }
           onLeave={() => go({ type: 'start' })}
         />
       )}

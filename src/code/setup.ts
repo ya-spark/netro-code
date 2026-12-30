@@ -24,6 +24,8 @@ interface Saved {
   model?: string;
   /** Where Ollama is, if not in the usual place. */
   ollama?: string;
+  /** Where AWS Bedrock is used, if a key for it is saved. */
+  region?: string;
   keys: Record<string, string>;
   servers?: Server[];
 }
@@ -67,6 +69,10 @@ export class Setup {
     return this.saved.ollama;
   }
 
+  get region(): string | undefined {
+    return this.saved.region;
+  }
+
   get servers(): Server[] {
     return this.saved.servers ?? [];
   }
@@ -93,6 +99,7 @@ export class Setup {
   async save(change: {
     model?: ModelChoice;
     ollama?: string;
+    region?: string;
     keys?: Record<string, string>;
     /** Keys to forget. */
     forget?: string[];
@@ -116,6 +123,7 @@ export class Setup {
       ...this.saved,
       ...(change.model && { model: modelName(change.model) }),
       ...(change.ollama !== undefined && { ollama: change.ollama }),
+      ...(change.region !== undefined && { region: change.region }),
       ...(change.servers && { servers: change.servers }),
       keys,
     };
@@ -140,7 +148,11 @@ async function write(path: string, text: string): Promise<void> {
 }
 
 /** Tries keys, and keeps those that work with a model to start with. Throws if none does. */
-export async function useKeys(engine: Engine, keys: Record<string, string>): Promise<ModelChoice> {
+export async function useKeys(
+  engine: Engine,
+  keys: Record<string, string>,
+  region?: string,
+): Promise<ModelChoice> {
   const working: Record<string, string> = {};
   let model: ModelChoice | undefined;
   let problem: unknown;
@@ -148,7 +160,7 @@ export async function useKeys(engine: Engine, keys: Record<string, string>): Pro
     const key = keys[id]?.trim();
     if (!key) continue;
     try {
-      await engine.set(id, { apiKey: key });
+      await engine.set(id, { apiKey: key, ...(id === 'bedrock' && region && { region }) });
       const found = await suggested(engine.runtime, id);
       model ??= found;
       working[id] = key;
@@ -159,7 +171,12 @@ export async function useKeys(engine: Engine, keys: Record<string, string>): Pro
   }
   if (!model) throw problem ?? new Problem('There is no key.');
   await engine.useModel(model);
-  await (await Setup.read(homeOf(engine.project))).save({ model, keys: working });
+  await (
+    await Setup.read(homeOf(engine.project))
+  ).save({
+    ...{ model, keys: working },
+    ...(working['bedrock'] && region && { region }),
+  });
   return model;
 }
 

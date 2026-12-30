@@ -16,7 +16,8 @@ const help = `Has Netro Code do small tasks, to see how well it does with an AI 
   --keep            Keeps the result in results/, to compare with later ones
   --list            Shows the tasks
 
-With a key in ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY this costs money.`;
+With a key in ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY or
+AWS_BEARER_TOKEN_BEDROCK this costs money.`;
 
 /** One run of the tasks. */
 interface Run {

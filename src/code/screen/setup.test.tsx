@@ -27,8 +27,8 @@ test('a local model is chosen, and then the first message is sent', async () => 
   // Nothing answers at this address.
   await engine.set('ollama', { address: 'http://127.0.0.1:1' });
   screen = terminal(<App engine={engine} needsSetup first="Hello" />);
-  await sees(/Which AI[^]*4\. A model on this computer/);
-  await screen.press('4');
+  await sees(/Which AI[^]*5\. A model on this computer/);
+  await screen.press('5');
   await sees(/Could not reach Ollama[^]*1\. Try again/);
   await engine.set('ollama', { address: shop.ai.address });
   await screen.press('1');
@@ -67,4 +67,37 @@ test('a wrong key is said, can be tried again, and is never shown', async () => 
   expect(screen.all()).not.toMatch(/sk-(wrong|right)/);
   const setup = await Setup.read(join(shop.root, 'home'));
   expect(setup.keyOf('claude')).toBe('sk-right');
+});
+
+test('AWS Bedrock asks for the region too, and is used there', async () => {
+  screen = terminal(<App engine={engine} needsSetup />);
+  await sees(/Which AI[^]*4\. AWS Bedrock/);
+  const real = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = async (address, options) => {
+    const { host, pathname } = new URL(address as string);
+    asked.push(`${host} ${new Headers(options?.headers).get('authorization')}`);
+    const id = 'anthropic.claude-sonnet-5-6';
+    if (pathname === '/foundation-models')
+      return Response.json({ modelSummaries: [{ modelId: id, modelName: 'Sonnet' }] });
+    const models = [{ modelArn: `arn:aws:bedrock:::foundation-model/${id}` }];
+    const route = { inferenceProfileId: `au.${id}`, status: 'ACTIVE', models };
+    return Response.json({ inferenceProfileSummaries: [route] });
+  };
+  try {
+    await screen.press('4');
+    await sees('Paste your key for AWS Bedrock');
+    await screen.press(`aws-key${keys.enter}`);
+    await sees(/Which AWS region[^]*us-east-1/);
+    // Ctrl and U takes away what is there.
+    await screen.press('\u0015');
+    await screen.press(`ap-southeast-2${keys.enter}`);
+    await sees('It uses bedrock/au.anthropic.claude-sonnet-5-6');
+  } finally {
+    globalThis.fetch = real;
+  }
+  expect(new Set(asked)).toEqual(new Set(['bedrock.ap-southeast-2.amazonaws.com Bearer aws-key']));
+  expect(screen.all()).not.toContain('aws-key');
+  const setup = await Setup.read(join(shop.root, 'home'));
+  expect([setup.keyOf('bedrock'), setup.region]).toEqual(['aws-key', 'ap-southeast-2']);
 });

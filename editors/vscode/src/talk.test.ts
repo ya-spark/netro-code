@@ -43,7 +43,12 @@ function talk(more: Record<string, string> = model, args = [program]): Talk {
   talks.push(made);
   return made;
 }
-const none = { ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '' };
+const none = {
+  ANTHROPIC_API_KEY: '',
+  OPENAI_API_KEY: '',
+  GEMINI_API_KEY: '',
+  AWS_BEARER_TOKEN_BEDROCK: '',
+};
 
 const last = ({ items }: Shown): Item => items.at(-1)!;
 async function question(one: Talk) {

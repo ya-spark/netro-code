@@ -14,8 +14,8 @@ const vendor = join(root, 'vendor');
 if (!process.argv[2]) throw new Error('Say where netro-runtime is.');
 const from = resolve(process.argv[2]);
 
-/** Netro Code uses one agent framework and one memory, and no AWS. */
-const unused = /plugin-(framework-strands|memory-simple|models-bedrock)-/;
+/** Netro Code uses one agent framework and one memory. */
+const unused = /plugin-(framework-strands|memory-simple)-/;
 
 const npm = (cwd, ...words) =>
   execFileSync('npm', words, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });

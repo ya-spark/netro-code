@@ -38,7 +38,7 @@ The [runtime plan](https://github.com/ya-spark/netro-runtime/blob/main/docs/PLAN
 
 | Part | Use it as it is? |
 | --- | --- |
-| AI models: Claude, OpenAI, Gemini, Ollama | Yes |
+| AI models: Claude, OpenAI, Gemini, AWS Bedrock, Ollama | Yes |
 | Agent frameworks: LangGraph, Strands | Yes |
 | Permission gate, rules and approvals | Yes. It already has "change" and "run" as kinds of action, and allow or deny, once or always |
 | Encrypted keys, activity log, chats, costs and monthly cap | Yes |

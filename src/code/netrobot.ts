@@ -41,6 +41,21 @@ export async function keysInNetroBot(at = folder()): Promise<string[]> {
   return [...new Set((await rows(at)).map(({ pluginId }) => pluginId))];
 }
 
+/** Where NetroBot uses AWS Bedrock, if that was set. */
+export function regionInNetroBot(at = folder()): string | undefined {
+  try {
+    const database = new DatabaseSync(join(at, 'netrobot.db'), { readOnly: true });
+    try {
+      const found = database.prepare("select value from settings where pluginId = 'bedrock'").get();
+      return (JSON.parse(String(found?.['value'])) as { region?: string }).region;
+    } finally {
+      database.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
 /** The keys of NetroBot. Only after the person said yes to copying them. */
 export async function copyFromNetroBot(at = folder()): Promise<Record<string, string>> {
   const main = Buffer.from(
