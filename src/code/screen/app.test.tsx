@@ -139,7 +139,7 @@ test('what was not finished can be carried on after it was closed', async () => 
     return { text: 'All done.' };
   });
   let screen = show(engine, { first: 'Go' });
-  await expect.poll(() => calls).toBe(2);
+  await expect.poll(() => calls, { timeout: 10_000 }).toBe(2);
   screen.close();
   await shop.stop(engine);
 

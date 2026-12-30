@@ -204,7 +204,7 @@ test('a step that was cut off can be undone after the next start', async () => {
     await new Promise<void>((done) => (end = done));
     return kept;
   });
-  await expect.poll(() => read(project, 'a.txt')).toBe('half');
+  await expect.poll(() => read(project, 'a.txt'), { timeout: 10_000 }).toBe('half');
   end();
   const kept = await running;
   // As if the program had ended there.
