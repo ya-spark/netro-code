@@ -22,7 +22,7 @@ import { contentOf } from './content.js';
 import { Conversation, type Entry } from './conversation.js';
 import { textOf } from './diff.js';
 import { changing } from './edits.js';
-import type { Ask, Engine } from './engine.js';
+import type { Ask, Engine, Used } from './engine.js';
 import { type Mode, modes } from './mode.js';
 import { modelChoice, modelName } from './models.js';
 import type { Opened } from './open.js';
@@ -30,10 +30,20 @@ import { messageOf, Problem } from './problem.js';
 import { isTrusted, type Project, projectAt, trust } from './project.js';
 import { usableModels } from './setup.js';
 import { commands, type Desk, isCommand, runCommand } from './screen/commands.js';
-import { linesOf, type ToolStep } from './words.js';
+import { linesOf, type ToolStep, usedText } from './words.js';
 
 /** Those that make sense without the screen of a terminal. */
-const offered = ['review', 'changes', 'undo', 'details', 'memory', 'rules', 'sites', 'limits'];
+const offered = [
+  'review',
+  'changes',
+  'undo',
+  'details',
+  'memory',
+  'rules',
+  'sites',
+  'limits',
+  'usage',
+];
 
 const kinds: Record<string, ToolKind> = {
   ...{ search_code: 'search', find_files: 'search', find_definitions: 'search' },
@@ -256,6 +266,7 @@ class Session {
   /** Everything goes out in the order it happened. */
   private last: Promise<void> = Promise.resolve();
   private readonly shown = new Set<Id>();
+  private used: Used | undefined;
 
   constructor(
     private readonly id: Id,
@@ -311,6 +322,25 @@ class Session {
     }
     for (const entry of entries.slice(this.entries)) this.over(entry);
     this.entries = entries.length;
+    this.usage();
+  }
+
+  /** The standard has the size of the last message and the cost. The tokens go along for our own. */
+  private usage(): void {
+    const { cost } = this.chat.now;
+    if (cost === this.used || cost.input + cost.output === 0) return;
+    this.used = cost;
+    const { total, all, input, output } = cost;
+    this.send(async () => {
+      const context = await this.work.engine.context(this.id);
+      return (
+        context && {
+          ...{ sessionUpdate: 'usage_update', ...context },
+          ...(all && { cost: { amount: total, currency: 'USD' } }),
+          _meta: { 'netro.used': { text: usedText(cost), input, output } },
+        }
+      );
+    });
   }
 
   private over(entry: Entry): void {
@@ -607,6 +637,7 @@ class Session {
         }
       } else if ('text' in entry) this.say(entry.text);
     }
+    this.usage();
     await this.last;
   }
 

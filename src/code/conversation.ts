@@ -1,5 +1,5 @@
 import type { Id, JobStatus, Json, TrailStep } from '@netro-runtime/contracts';
-import type { Ask, Engine } from './engine.js';
+import type { Ask, Engine, Used } from './engine.js';
 import { messageOf } from './problem.js';
 import { changesOf, listOf } from './review.js';
 import { files, type Line, linesOf, plain } from './words.js';
@@ -20,7 +20,7 @@ export interface Now {
   text: string;
   asks: Ask[];
   since: number;
-  cost: { total: number; all: boolean };
+  cost: Used;
 }
 
 /**
@@ -35,7 +35,7 @@ export class Conversation {
     text: '',
     asks: [],
     since: 0,
-    cost: { total: 0, all: true },
+    cost: { total: 0, all: true, input: 0, output: 0 },
   };
   private chatId: Id | undefined;
   private jobId: Id | undefined;

@@ -99,6 +99,7 @@ test('a change waits for a yes, and can be looked at', async () => {
   expect(one.changesOf(done)).toMatchObject([{ before: 'one\n', after: 'two\n' }]);
   expect(commands.map(({ name }) => name)).toContain('undo');
   expect(ai.requests[0]!.messages.at(-1)!.content).toMatch(/This is about .*a\.txt, lines 1 to 1/);
+  await vi.waitFor(() => expect(one.shown.used).toMatch(/^\d+ tokens in, \d+ out, \$0\.00$/));
 });
 
 test('stopping allows nothing, and the next message works', async () => {

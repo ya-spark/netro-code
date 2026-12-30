@@ -1,4 +1,5 @@
 import type { TrailStep } from '@netro-runtime/contracts';
+import type { Used } from './engine.js';
 
 /**
  * Text from files, commands and AI models can hold signs that steer a terminal, or that nobody
@@ -86,3 +87,16 @@ export const files = (count: number) => (count === 1 ? '1 file' : `${count} file
 /** A cost in dollars. Small ones are not shown as nothing. */
 export const dollars = (amount: number) =>
   amount > 0 && amount < 0.01 ? 'under $0.01' : `$${amount.toFixed(2)}`;
+
+/** Such as "12.3k". */
+export const short = (count: number) =>
+  new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+    .format(count)
+    .replace('K', 'k');
+
+/** What was used, for a person to read. */
+export function usedText({ input, output, total, all }: Used, count = short): string {
+  const cost = total === 0 && all ? '$0.00' : dollars(total);
+  const more = all ? '' : ' and more, as a price is not known';
+  return `${count(input)} tokens in, ${count(output)} out, ${cost}${more}`;
+}

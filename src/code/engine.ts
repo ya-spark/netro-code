@@ -28,7 +28,7 @@ import { guarded } from './git.js';
 import { gitWords, withGit } from './git-tools.js';
 import { lock } from './lock.js';
 import { aboutMode, asksEachTime, forbidden, goesAlone, type Mode } from './mode.js';
-import type { ModelChoice } from './models.js';
+import { type ModelChoice, modelName, modelsOf } from './models.js';
 import { plugins } from './plugins.js';
 import { Problem } from './problem.js';
 import { inside, type Project } from './project.js';
@@ -100,6 +100,26 @@ function aboutUndone(all: Step[], chatId?: Id): string {
   const list = undone.map(({ title }) => `- ${title}`).join('\n');
   return `The user undid these steps of yours, so the files are as they were before them. Do not do them again unless the user asks:\n${list}`;
 }
+
+/** What AI models were used for. */
+export interface Used {
+  /** In dollars, as an estimate. */
+  total: number;
+  /** False if a model has no known price. */
+  all: boolean;
+  /** Tokens that a model read, and those it wrote. */
+  input: number;
+  output: number;
+}
+
+const usedIn = (
+  rows: { cost: number | null; inputTokens: number; outputTokens: number }[],
+): Used => ({
+  total: rows.reduce((sum, { cost }) => sum + (cost ?? 0), 0),
+  all: rows.every(({ cost }) => cost !== null),
+  input: rows.reduce((sum, { inputTokens }) => sum + inputTokens, 0),
+  output: rows.reduce((sum, { outputTokens }) => sum + outputTokens, 0),
+});
 
 /**
  * The runtime with the one agent of Netro Code, in one project. Each project has data of its own,
@@ -434,19 +454,56 @@ export class Engine {
     return found.map(({ job, status }) => ({ jobId: job.id, status }));
   }
 
-  /** What a chat cost so far, as an estimate. `all` is false if a model has no known price. */
-  async cost(chatId: Id): Promise<{ total: number; all: boolean }> {
+  /** What a chat used so far. */
+  async cost(chatId: Id): Promise<Used> {
     const rows = await this.runtime.db
       .selectFrom('usage')
       .innerJoin('jobs', 'jobs.id', 'usage.jobId')
-      .select('usage.cost')
+      .select(['usage.cost', 'usage.inputTokens', 'usage.outputTokens'])
       .where('jobs.chatId', '=', chatId)
       .execute();
+    return usedIn(rows);
+  }
+
+  /** What was used in this project, in all of its chats. */
+  async usage(): Promise<{ today: Used; all: Used; models: { name: string; used: Used }[] }> {
+    const rows = await this.runtime.db.selectFrom('usage').selectAll().execute();
+    const day = new Date().toDateString();
+    const names = [...new Set(rows.map(modelName))].sort();
     return {
-      total: rows.reduce((sum, { cost }) => sum + (cost ?? 0), 0),
-      all: rows.every(({ cost }) => cost !== null),
+      today: usedIn(rows.filter(({ at }) => new Date(at).toDateString() === day)),
+      all: usedIn(rows),
+      models: names.map((name) => ({
+        name,
+        used: usedIn(rows.filter((row) => modelName(row) === name)),
+      })),
     };
   }
+
+  /** How much of what the AI model can read at once the last message took. */
+  async context(chatId: Id): Promise<{ used: number; size: number } | undefined> {
+    const rows = await this.runtime.db
+      .selectFrom('usage')
+      .innerJoin('jobs', 'jobs.id', 'usage.jobId')
+      .select(['usage.jobId', 'usage.inputTokens', 'usage.pluginId', 'usage.model'])
+      .where('jobs.chatId', '=', chatId)
+      .orderBy('usage.at')
+      .execute();
+    const last = rows.at(-1);
+    if (!last) return undefined;
+    const name = modelName(last);
+    if (!this.sizes.has(name)) {
+      const listed = await modelsOf(this.runtime, last.pluginId).catch(() => []);
+      this.sizes.set(name, listed.find(({ id }) => id === last.model)?.contextTokens);
+    }
+    const size = this.sizes.get(name);
+    // Small requests go along with each message, such as whether the work is done.
+    const own = rows.filter(({ jobId }) => jobId === last.jobId);
+    return size === undefined
+      ? undefined
+      : { used: Math.max(...own.map(({ inputTokens }) => inputTokens)), size };
+  }
+  private readonly sizes = new Map<string, number | undefined>();
 
   /** What a step gave back, word for word, for a person to read. */
   async result(jobId: Id, stepId: Id): Promise<Json | undefined> {

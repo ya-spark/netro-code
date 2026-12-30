@@ -53,6 +53,8 @@ export interface Shown {
   attached: string[];
   /** Files with changes that are not saved, which the program cannot see. */
   unsaved: number;
+  /** The tokens and the cost of this chat, in words. */
+  used: string;
 }
 
 const states = {
@@ -66,7 +68,7 @@ const states = {
 export class Chat {
   readonly shown: Shown = {
     ...{ items: [], busy: false, choices: [], commands: [], needsSetup: false },
-    ...{ attached: [], unsaved: 0 },
+    ...{ attached: [], unsaved: 0, used: '' },
   };
   private readonly changes = new Map<string, Change[]>();
   private readonly waiting = new Map<number, (id: string | undefined) => void>();
@@ -128,6 +130,11 @@ export class Chat {
       case 'config_option_update':
         this.shown.choices = choicesIn(update.configOptions);
         break;
+      case 'usage_update': {
+        const used = update._meta?.['netro.used'] as { text?: string } | undefined;
+        this.shown.used = used?.text ?? '';
+        break;
+      }
       case 'available_commands_update':
         this.shown.commands = update.availableCommands.map(({ name, description }) => ({
           ...{ name, about: description },

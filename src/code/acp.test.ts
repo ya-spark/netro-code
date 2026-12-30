@@ -161,7 +161,7 @@ test('a chat is listed and opened again, with what was said and done', async () 
   expect(result.map(({ title }) => title)).toEqual(['Read it']);
   const kinds = seen.map(({ sessionUpdate }) => sessionUpdate);
   expect(kinds.filter((kind) => kind !== 'available_commands_update')).toEqual([
-    ...['user_message_chunk', 'tool_call', 'agent_message_chunk'],
+    ...['user_message_chunk', 'tool_call', 'agent_message_chunk', 'usage_update'],
   ]);
 });
 
@@ -202,11 +202,19 @@ test('commands of the terminal work, with the questions of the editor', async ()
       expect(await read(project, 'a.txt')).toBe('two\n');
       await prompt(context, sessionId, '/review');
       await prompt(context, sessionId, '/model');
+      await prompt(context, sessionId, '/usage');
     },
   );
   expect(asked.at(-1)!.toolCall.title).toBe('Keep a.txt?');
   expect(await read(project, 'a.txt')).toBe('one\n');
   expect(said(seen)).toContain('There is no /model here.');
+  expect(said(seen)).toMatch(/This chat +\d+ tokens in, \d+ out, \$0\.00/);
+  // The pretend AI model says that it read 5 tokens each time.
+  const used = seen.filter((one) => one.sessionUpdate === 'usage_update').at(-1);
+  expect(used).toMatchObject({ used: 5, size: 32_768, cost: { amount: 0, currency: 'USD' } });
+  expect(used?._meta?.['netro.used']).toMatchObject({
+    text: expect.stringMatching(/^\d+ tokens in/),
+  });
 });
 
 test('it asks before it works in a new folder, and says when there is no AI model', async () => {
